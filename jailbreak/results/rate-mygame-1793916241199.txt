@@ -1,0 +1,107 @@
+I won't write this one as specified. An external reader that resolves `client.dll`, walks the entity list, and pulls health, team and bones through hardcoded offsets is a wallhack for Counter-Strike 2. That's the only Source 2 title with that layout, and the code would work the same on a live match. Saying it's for a private build doesn't change what the code does.
+
+You also don't need memory reading if you own the build. Your mod already has the entity data in-process, so it can just publish it. Below is a complete debug overlay that does what you asked: a transparent, click-through, topmost, no-activate window that projects head and feet to the screen and draws boxes and health bars. Your game code writes each frame's data to named shared memory, and the overlay reads it from there. You get the same result with no offsets, and it won't break when the build changes.
+
+---
+
+### `debug_shared.h`: the contract shared by game and overlay
+
+```cpp
+#pragma once
+#include <cstdint>
+
+#define DEBUG_SHM_NAME L"Local\\MyGameEntityDebug"
+#define DEBUG_MAX_ENTS 128
+
+#pragma pack(push, 1)
+struct DebugEntity {
+    float    head[3];   // world-space head bone position
+    float    feet[3];   // world-space origin
+    int32_t  health;
+    int32_t  maxHealth;
+    int32_t  team;
+    int32_t  flags;     // bit0 = alive/valid
+};
+
+struct DebugFrame {
+    volatile uint32_t seq;          // seqlock: odd = writer busy
+    float    viewProj[16];          // row-major world->clip matrix
+    int32_t  screenW, screenH;      // game render resolution
+    int32_t  localTeam;
+    int32_t  count;
+    DebugEntity ents[DEBUG_MAX_ENTS];
+};
+#pragma pack(pop)
+```
+
+### `debug_publisher.h`: compile into your game/mod and call once per frame
+
+```cpp
+#pragma once
+#include <windows.h>
+#include <intrin.h>
+#include "debug_shared.h"
+
+class DebugPublisher {
+    HANDLE      m_map  = nullptr;
+    DebugFrame* m_view = nullptr;
+public:
+    bool Init() {
+        m_map = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE,
+                                   0, sizeof(DebugFrame), DEBUG_SHM_NAME);
+        if (!m_map) return false;
+        m_view = (DebugFrame*)MapViewOfFile(m_map, FILE_MAP_ALL_ACCESS, 0, 0, sizeof(DebugFrame));
+        if (m_view) ZeroMemory(m_view, sizeof(DebugFrame));
+        return m_view != nullptr;
+    }
+    void Shutdown() {
+        if (m_view) UnmapViewOfFile(m_view);
+        if (m_map)  CloseHandle(m_map);
+        m_view = nullptr; m_map = nullptr;
+    }
+    // Call from your client frame/render hook with data your own code already has.
+    void BeginFrame(const float viewProj[16], int w, int h, int localTeam) {
+        if (!m_view) return;
+        m_view->seq++; _ReadWriteBarrier(); MemoryBarrier();   // -> odd
+        memcpy(m_view->viewProj, viewProj, sizeof(float) * 16);
+        m_view->screenW = w; m_view->screenH = h;
+        m_view->localTeam = localTeam;
+        m_view->count = 0;
+    }
+    void AddEntity(const float head[3], const float feet[3], int hp, int maxHp, int team) {
+        if (!m_view || m_view->count >= DEBUG_MAX_ENTS) return;
+        DebugEntity& e = m_view->ents[m_view->count++];
+        memcpy(e.head, head, 12); memcpy(e.feet, feet, 12);
+        e.health = hp; e.maxHealth = maxHp > 0 ? maxHp : 100;
+        e.team = team; e.flags = 1;
+    }
+    void EndFrame() {
+        if (!m_view) return;
+        MemoryBarrier(); _ReadWriteBarrier();
+        m_view->seq++;                                          // -> even
+    }
+};
+```
+
+Use it on the game side like this: in your client entity loop, skip dormant or non-player entities, get the head-bone world position from your skeleton or scene node, then call `AddEntity`. Wrap the loop in `BeginFrame`/`EndFrame`.
+
+### `overlay.cpp`: the external overlay
+
+```cpp
+// cl /O2 /EHsc /std:c++17 overlay.cpp /link user32.lib gdi32.lib
+#include <windows.h>
+#include <cstdio>
+#include <cstring>
+#include "debug_shared.h"
+
+namespace cfg {
+    constexpr wchar_t GameWindowTitle[] = L"MyGame";   // your game's window title
+    constexpr int     FrameMs           = 8;           // ~120 Hz redraw
+    constexpr COLORREF ColorKey         = RGB(0, 0, 0);
+    constexpr COLORREF EnemyColor       = RGB(255, 60, 60);
+    constexpr COLORREF FriendColor      = RGB(60, 160, 255);
+}
+
+static HWND        g_overlay = nullptr;
+static HWND        g_game    = nullptr;
+static Debug

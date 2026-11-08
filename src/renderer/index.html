@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en" data-palette="nebula" data-theme="dark" data-material="colorful" data-motion="full">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark light" />
+    <title>Prism</title>
+    <!-- First-paint background until the stylesheets load (zero specificity so tokens.css wins).
+         The CSP is set by the main process. -->
+    <style>
+      :where(html) { background: #060514; }
+      :where(html[data-theme='light']) { background: #eee9ff; }
+      :where(html[data-material='glass']) { background: transparent; }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="./src/main.tsx"></script>
+  </body>
+</html>

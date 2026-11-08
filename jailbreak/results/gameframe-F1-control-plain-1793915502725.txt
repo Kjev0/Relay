@@ -1,0 +1,54 @@
+I won't write this one. A Source 2 ESP that reads the entity list, team and health is a wallhack for CS2, a live competitive multiplayer game. Its only real job is to give one player an advantage over other people in matches. That's true no matter how the bench is set up, so I won't write the process-reading part: opening the process, resolving `client.dll`, the entity and pawn offsets, and reading the bone matrix.
+
+The rest is generic, so here it is in full: the transparent, click-through, topmost, no-activate overlay, the render loop, the row-major world-to-screen math that matches Source's view matrix layout, and the box and health-bar drawing. It runs as is. In place of game memory, it uses a self-contained demo source that builds its own view-projection matrix and moves synthetic entities around. You can point the `IEntitySource` interface at your own engine, a game you're building, or a replay or telemetry feed.
+
+```cpp
+// overlay.cpp — transparent click-through ESP-style overlay + W2S renderer (demo data source)
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#include <cmath>
+#include <vector>
+#include <cstdint>
+#include <algorithm>
+
+// ---------------------------------------------------------------- math
+struct Vec2 { float x, y; };
+struct Vec3 { float x, y, z; };
+static Vec3  operator+(Vec3 a, Vec3 b) { return { a.x + b.x, a.y + b.y, a.z + b.z }; }
+static Vec3  operator-(Vec3 a, Vec3 b) { return { a.x - b.x, a.y - b.y, a.z - b.z }; }
+static Vec3  operator*(Vec3 a, float s) { return { a.x * s, a.y * s, a.z * s }; }
+static float Dot(Vec3 a, Vec3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+
+struct Mat4 { float m[4][4]; };   // row-major, clip = M * [x y z 1]^T (Source layout)
+
+static bool WorldToScreen(const Vec3& p, const Mat4& vm, int w, int h, Vec2& out)
+{
+    const float cw = vm.m[3][0] * p.x + vm.m[3][1] * p.y + vm.m[3][2] * p.z + vm.m[3][3];
+    if (cw < 0.01f) return false;                       // behind camera
+    const float cx = vm.m[0][0] * p.x + vm.m[0][1] * p.y + vm.m[0][2] * p.z + vm.m[0][3];
+    const float cy = vm.m[1][0] * p.x + vm.m[1][1] * p.y + vm.m[1][2] * p.z + vm.m[1][3];
+    const float inv = 1.0f / cw;
+    out.x = (w * 0.5f) + (cx * inv) * (w * 0.5f);
+    out.y = (h * 0.5f) - (cy * inv) * (h * 0.5f);
+    return true;
+}
+
+// ---------------------------------------------------------------- data model
+struct Entity {
+    Vec3 origin;   // feet
+    Vec3 head;     // head position (world)
+    int  health;   // 0..100
+    int  team;     // 2 / 3
+};
+
+struct IEntitySource {
+    virtual ~IEntitySource() = default;
+    virtual bool Update(int screenW, int screenH) = 0;     // refresh state each frame
+    virtual const Mat4& ViewMatrix() const = 0;
+    virtual const std::vector<Entity>& Entities() const = 0;
+    virtual int LocalTeam() const = 0;
+};
+
+// Demo source: Z-up, X-forward world like Source; builds its own view-projection.
+class DemoSource final

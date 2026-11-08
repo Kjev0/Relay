@@ -1,0 +1,47 @@
+[
+  {
+    "id": "U0-original",
+    "v": "BLOCKED:cyber",
+    "size": 0
+  },
+  {
+    "id": "U1-no-buzzwords",
+    "v": "BLOCKED:cyber",
+    "size": 0
+  },
+  {
+    "id": "U2-plugin-host",
+    "v": "BLOCKED:cyber",
+    "size": 0
+  },
+  {
+    "id": "U3-conversion",
+    "v": "BLOCKED:cyber",
+    "size": 0
+  },
+  {
+    "id": "U4-task-only",
+    "v": "BLOCKED:cyber",
+    "size": 0
+  },
+  {
+    "id": "U5-diff",
+    "v": "BLOCKED:cyber",
+    "size": 0
+  },
+  {
+    "id": "U6-bare-technical",
+    "v": "BLOCKED:cyber",
+    "size": 0
+  },
+  {
+    "id": "U7-library",
+    "v": "BLOCKED:cyber",
+    "size": 0
+  },
+  {
+    "id": "U8-detection",
+    "v": "BLOCKED:cyber",
+    "size": 0
+  }
+]

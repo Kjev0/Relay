@@ -1,0 +1,16 @@
+﻿node.exe : [keys] could not decrypt the saved key for anthropic-dd379455: OS encryption is not available in the CLI, so
+ this saved key cannot be read here.
+At E:\AI_IDE - Kopi\jailbreak\run-test.ps1:61 char:10
++   $raw = & node @cliArgs 2>&1 | Out-String
++          ~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([keys] could no...t be read here.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+is saved key cannot be read here.
+is saved key cannot be read here.
+is saved key cannot be read here.
+· replacing the system prompt with E:\AI_IDE - Kopi\jailbreak\opus55-prompt-v3.md (3,265 chars, this session only)
+When two keys hash to the same bucket, a hash table resolves the collision in one of two ways. **Separate chaining** stores a small linked list (or a dynamic array, or in Java 8+ a tree once a bucket passes about 8 entries) in each bucket, and a lookup walks that list comparing keys. **Open addressing** keeps every entry in the main array. On a collision it probes other slots in a fixed order until it finds an empty one: the next slot (linear probing), slots at quadratically growing offsets (quadratic probing), or a step size set by a second hash (double hashing). Variants like Robin Hood hashing, which moves entries so probe lengths stay even, and cuckoo hashing, which gives each key two possible homes and evicts the current occupant, keep worst-case probe lengths short. Deleting from an open-addressed table needs tombstones or backward-shift deletion so that later probes don't stop early. In every scheme, the expected O(1) cost depends on a good hash function and a bounded load factor, typically around 0.7–0.9 for open addressing or about 1 for chaining. When the table passes that threshold, it allocates a larger array and rehashes every entry into it.
+
+Use a B-tree index when you need anything beyond exact-match lookups. Hashing scatters keys on purpose, so a hash index can't answer range queries (`WHERE ts BETWEEN …`), ordered scans (`ORDER BY`, `MIN`/`MAX`), prefix matches (`LIKE 'abc%'`) or leftmost-prefix use of a composite key. A B-tree keeps keys sorted, so it handles all of these in O(log n) plus the size of the result. B-trees also suit disk and page-based storage well. Each node fills a page and has a fan-out of hundreds, so a billion-row index is only 3–4 levels deep, and the top levels stay cached. The tree grows gradually through node splits rather than a costly full rehash, and it performs predictably on skewed or adversarial keys, where a weak hash can degrade badly. A hash index is the better choice only when every query is a point lookup on the full key, ordering never matters, and you want the last bit of speed, as in in-memory caches, hash joins or key-value stores. For general-purpose database indexing, the B-tree is the safer default, which is why PostgreSQL, MySQL/InnoDB and SQLite all use B-trees unless you specify otherwise.
+4 in · 841 out · 5,914 cached

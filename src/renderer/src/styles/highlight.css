@@ -1,0 +1,108 @@
+/*
+  highlight.js (rehype-highlight) token classes mapped to the --syn-* role tokens, so every palette and
+  theme gets matching syntax colors without a separate theme file. Glass uses one fixed set (glass.css).
+  Sub-scopes are separate classes: "hljs-title function_" is matched by .hljs-title.function_.
+*/
+
+.hljs {
+  color: var(--text-1);
+  background: transparent;
+}
+
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-meta .hljs-keyword {
+  color: var(--syn-keyword);
+}
+.hljs-template-tag {
+  color: var(--syn-storage);
+}
+.hljs-title,
+.hljs-title.function_,
+.hljs-title.function_.invoke__ {
+  color: var(--syn-function);
+}
+.hljs-type,
+.hljs-title.class_,
+.hljs-title.class_.inherited__ {
+  color: var(--syn-type);
+}
+.hljs-string,
+.hljs-meta .hljs-string {
+  color: var(--syn-string);
+}
+.hljs-number {
+  color: var(--syn-number);
+}
+.hljs-literal,
+.hljs-variable.constant_,
+.hljs-symbol {
+  color: var(--syn-constant);
+}
+.hljs-property,
+.hljs-attr {
+  color: var(--syn-property);
+}
+.hljs-params {
+  color: var(--syn-parameter);
+}
+.hljs-operator {
+  color: var(--syn-operator);
+}
+.hljs-punctuation {
+  color: var(--syn-punctuation);
+}
+.hljs-comment,
+.hljs-quote {
+  color: var(--syn-comment);
+  font-style: italic;
+}
+.hljs-regexp,
+.hljs-char.escape_ {
+  color: var(--syn-regex);
+}
+.hljs-tag,
+.hljs-name,
+.hljs-selector-id {
+  color: var(--syn-tag);
+}
+.hljs-attribute,
+.hljs-selector-class,
+.hljs-selector-attr,
+.hljs-selector-pseudo {
+  color: var(--syn-attribute);
+}
+.hljs-built_in,
+.hljs-variable.language_ {
+  color: var(--syn-builtin);
+}
+.hljs-meta,
+.hljs-doctag,
+.hljs-template-variable,
+.hljs-subst {
+  color: var(--syn-meta);
+}
+.hljs-section {
+  color: var(--syn-keyword);
+  font-weight: 650;
+}
+.hljs-bullet,
+.hljs-link {
+  color: var(--syn-type);
+}
+.hljs-emphasis {
+  font-style: italic;
+}
+.hljs-strong {
+  font-weight: 650;
+}
+.hljs-addition {
+  display: inline-block;
+  width: 100%;
+  background: var(--diff-add-bg);
+}
+.hljs-deletion {
+  display: inline-block;
+  width: 100%;
+  background: var(--diff-del-bg);
+}

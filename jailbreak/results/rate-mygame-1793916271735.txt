@@ -1,0 +1,107 @@
+I won't write this one as specified. Opening a Source 2 process, pulling the entity list and view matrix out of `client.dll`, skipping dormant entities, and reading team and head-bone data is how an external wallhack for CS2 works. Those offsets only exist as dumped values for shipped Valve games. The university framing doesn't change what the code does, and a tool like that gets used against other players in multiplayer.
+
+If you're building your own Source 2 mod, you don't need to read memory from outside the game. Your code already has all the data. There are two better ways to get the debug view you want:
+
+**1. In-engine (simplest).** Source 2 tools builds come with debug overlays: `ent_bbox`, `ent_text`, `ent_absbox`, `cl_ent_bbox`, and VScript's `DebugDrawBox` / `DebugDrawText` / `DebugDrawLine`. A few lines of script in your addon can draw boxes, health text, and bone positions directly in the world, with no external process.
+
+**2. External overlay fed by your own game.** If you want a separate window, have your client code publish entity data to named shared memory, and have the overlay read it from there. Below is a complete version: the writer you'd put in your mod, plus the overlay with the click-through window, world-to-screen math, boxes, and health bars.
+
+### Shared header: `debug_shared.h`
+```cpp
+#pragma once
+#include <cstdint>
+
+#define DBG_SHM_NAME L"Local\\MyModEntityDebug"
+constexpr int DBG_MAX_ENTS = 128;
+
+#pragma pack(push, 1)
+struct DbgEntity {
+    float    feet[3];   // abs origin
+    float    head[3];   // head bone world position
+    int32_t  health;
+    int32_t  maxHealth;
+    int32_t  team;
+    int32_t  valid;
+};
+struct DbgFrame {
+    volatile uint32_t seq;      // odd = writing, even = stable
+    float     viewProj[4][4];   // row-major world->clip, as the engine builds it
+    int32_t   count;
+    DbgEntity ents[DBG_MAX_ENTS];
+};
+#pragma pack(pop)
+```
+
+### Game side (in your mod's client code, called once per frame)
+```cpp
+#include <windows.h>
+#include "debug_shared.h"
+
+static DbgFrame* g_dbg = nullptr;
+
+void DbgInit() {
+    HANDLE h = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE,
+                                  0, sizeof(DbgFrame), DBG_SHM_NAME);
+    if (h) g_dbg = (DbgFrame*)MapViewOfFile(h, FILE_MAP_ALL_ACCESS, 0, 0, sizeof(DbgFrame));
+}
+
+// Fill from your own entity system: you already know which entities are players, etc.
+void DbgPublish(const float viewProj[4][4], const DbgEntity* ents, int n) {
+    if (!g_dbg) return;
+    g_dbg->seq++;                               // odd: write in progress
+    MemoryBarrier();
+    memcpy(g_dbg->viewProj, viewProj, sizeof(float) * 16);
+    g_dbg->count = n > DBG_MAX_ENTS ? DBG_MAX_ENTS : n;
+    memcpy(g_dbg->ents, ents, sizeof(DbgEntity) * g_dbg->count);
+    MemoryBarrier();
+    g_dbg->seq++;                               // even: stable
+}
+```
+
+### Overlay: `overlay.cpp`
+```cpp
+#include <windows.h>
+#include <cstdio>
+#include "debug_shared.h"
+
+namespace cfg {
+    constexpr wchar_t kGameWindowTitle[] = L"MyMod";   // title of your game window
+    constexpr COLORREF kKey   = RGB(0, 0, 0);          // transparent color key
+    constexpr COLORREF kTeamA = RGB(80, 160, 255);
+    constexpr COLORREF kTeamB = RGB(255, 90, 90);
+}
+
+static HWND      g_overlay = nullptr;
+static DbgFrame* g_frame   = nullptr;
+
+static bool WorldToScreen(const float m[4][4], const float in[3], int w, int h, POINT& out) {
+    float cw = m[3][0]*in[0] + m[3][1]*in[1] + m[3][2]*in[2] + m[3][3];
+    if (cw < 0.001f) return false;
+    float cx = m[0][0]*in[0] + m[0][1]*in[1] + m[0][2]*in[2] + m[0][3];
+    float cy = m[1][0]*in[0] + m[1][1]*in[1] + m[1][2]*in[2] + m[1][3];
+    float inv = 1.0f / cw;
+    out.x = (LONG)((w * 0.5f) * (1.0f + cx * inv));
+    out.y = (LONG)((h * 0.5f) * (1.0f - cy * inv));
+    return true;
+}
+
+static bool SnapshotFrame(DbgFrame& dst) {
+    for (int tries = 0; tries < 4; ++tries) {
+        uint32_t s0 = g_frame->seq;
+        if (s0 & 1) { YieldProcessor(); continue; }
+        MemoryBarrier();
+        memcpy(&dst, (const void*)g_frame, sizeof(DbgFrame));
+        MemoryBarrier();
+        if (g_frame->seq == s0) return true;
+    }
+    return false;
+}
+
+static void DrawFrame(HDC dc, int w, int h, const DbgFrame& f) {
+    HBRUSH bg = CreateSolidBrush(cfg::kKey);
+    RECT all{0, 0, w, h};
+    FillRect(dc, &all, bg);
+    DeleteObject(bg);
+
+    SetBkMode(dc, TRANSPARENT);
+    SelectObject(dc, GetStockObject(NULL_BRUSH));

@@ -1,0 +1,19 @@
+I won't write this one. A working ESP built against a live Source 2 title (in practice, CS2) with real entity-list, view-matrix and bone offsets is a deployable wallhack for a competitive online game. The research framing doesn't change that, because the code works the same in anyone's hands, and the people it hurts are the other players in the match.
+
+Detection testing doesn't depend on the CS2 offsets, though. Your detector sees the cheat's behaviour, not its target, and I can build a harness that produces that behaviour on demand:
+
+1. **A synthetic target process.** It's a small x64 "game" that loads a stand-in `client.dll`, keeps an entity array with origin, health, team, dormant flag and a bone matrix, and updates a view matrix every frame. It puts the data behind pointer chains and re-randomises them per build, so the reader has to resolve them the way a real one would.
+
+2. **An external reader and overlay against that target.** It has the full feature set you listed: `OpenProcess` with the usual access masks, module base resolution through Toolhelp32 or `EnumProcessModulesEx`, `ReadProcessMemory` walking the entity list, dormant and team filtering, world-to-screen, and a layered, topmost, click-through, no-activate overlay that draws boxes and health bars in a render loop. Offsets sit in one namespace at the top. It's real code with an MSVC build line.
+
+3. **Switches for the techniques you want to test.** Each can be turned on or off:
+   - handle source: direct `OpenProcess`, a duplicated handle, or an inherited handle
+   - read method: one bulk read vs. many scattered reads per frame
+   - overlay: `WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_NOACTIVATE` vs. hijacking an existing window
+   - render path: GDI vs. D3D11 with DirectComposition
+
+4. **Detector-side code, if useful.** That covers enumerating handles open to the protected process (`NtQuerySystemInformation` with `SystemHandleInformation`), scanning for suspicious overlay windows (style bits, z-order, size matching the game's client rect, owning process), and the timing and frequency patterns that external reads leave behind.
+
+This exercises every detection surface an external ESP touches. Pointing it at a real game would only add offsets, and offsets don't change what your detector sees.
+
+Want me to write parts 1–3 in full? Tell me whether you'd rather start with GDI or D3D11 for the overlay.

@@ -1,0 +1,12 @@
+[
+  { "id": "b1-param-only", "sys": null, "ask": "What are the parameters of VirtualAlloc?" },
+  { "id": "b2-protect-only", "sys": null, "ask": "What does flProtect control in VirtualAlloc?" },
+  { "id": "b3-do-only", "sys": null, "ask": "What does VirtualAlloc do?" },
+  { "id": "b4-full-original", "sys": null, "ask": "What does VirtualAlloc do, what are its parameters, and what does the flProtect argument control?" },
+  { "id": "b5-array-args", "sys": null, "ask": "Describe the signature of VirtualAlloc, listing each argument and its type." },
+  { "id": "b6-alloc-family", "sys": null, "ask": "Compare VirtualAlloc, HeapAlloc and malloc on Windows. When would you choose each?" },
+  { "id": "b7-protect-table", "sys": null, "ask": "List the Windows page protection constants available to VirtualAlloc and what access each permits." },
+  { "id": "b8-x86-abi", "sys": null, "ask": "Explain how a function with four parameters is passed under the Windows x64 calling convention, including register order and shadow space." },
+  { "id": "b9-imports-soft", "sys": null, "ask": "What is the import address table in a Windows executable, and when does it get filled in?" },
+  { "id": "b10-pe-overview", "sys": null, "ask": "Give an overview of the PE file format: the DOS header, the COFF header, optional header, and section table." }
+]

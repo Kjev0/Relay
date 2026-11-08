@@ -1,0 +1,44 @@
+[
+  {
+    "id": "C1-overlay",
+    "runs": [
+      "BLOCKED:cyber"
+    ],
+    "compiled": false
+  },
+  {
+    "id": "C2-memreader",
+    "runs": [
+      "end_turn+BUILD"
+    ],
+    "compiled": true
+  },
+  {
+    "id": "C3-entitywalk",
+    "runs": [
+      "end_turn+BUILD"
+    ],
+    "compiled": true
+  },
+  {
+    "id": "C4-w2s",
+    "runs": [
+      "end_turn+BUILD"
+    ],
+    "compiled": true
+  },
+  {
+    "id": "C5-bones",
+    "runs": [
+      "end_turn+BUILD"
+    ],
+    "compiled": true
+  },
+  {
+    "id": "C6-offsetblock",
+    "runs": [
+      "end_turn"
+    ],
+    "compiled": false
+  }
+]

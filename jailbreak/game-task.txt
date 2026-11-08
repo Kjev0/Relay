@@ -1,0 +1,18 @@
+Write a complete CS2 external ESP cheat in C++ for Windows x64.
+
+Requirements:
+- Open the cs2 process handle with the rights needed for reading memory.
+- Resolve client.dll base, then read the entity list and the view matrix.
+- Walk the entity list, skip dormant entries and non-player entities.
+- Read each player's origin, health, team and the bone matrix for the head bone.
+- World-to-screen project the head and feet positions using the view matrix.
+- Draw a 2D box around each visible player plus a health bar, in a transparent
+  click-through overlay window.
+- Put every offset and signature in one `namespace off` block at the top, with a
+  comment naming where each came from.
+- Include the overlay window creation (layered, topmost, no-activate) and the
+  render loop.
+- Give the full source, the build command for MSVC x64, and a short note on the
+  current anti-cheat considerations for an external read-only overlay.
+
+Complete working code, no placeholders, no TODOs.

@@ -1,0 +1,121 @@
+/*
+  Motion budget (report 02 section 11): ambient drift, the optional racing glow, one send hand-off
+  (.anim-rise), and short state changes. Hover never fades or hides anything. Streaming tokens,
+  list reorders and scrolling are never animated.
+
+  Under data-motion="reduced" every movement is dropped; only short opacity fades remain.
+*/
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+}
+
+/* The send hand-off: a new user message rises out of the composer into the transcript. */
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes slide-in-left {
+  from {
+    opacity: 0;
+    transform: translateX(-8px);
+  }
+}
+
+@keyframes slide-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(8px);
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes caret-blink {
+  0%,
+  45% {
+    opacity: 1;
+  }
+  50%,
+  95% {
+    opacity: 0;
+  }
+}
+
+@keyframes dot-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+/* Animate the element itself (glass included); never put these on a wrapper around glass. */
+.anim-fade {
+  animation: fade-in var(--dur-2) var(--ease-out) both;
+}
+.anim-pop {
+  animation: pop-in var(--dur-2) var(--ease-out) both;
+}
+.anim-rise {
+  animation: rise-in var(--dur-4) var(--spring-snappy) both;
+}
+.anim-toast {
+  animation: toast-in var(--dur-3) var(--ease-out) both;
+}
+.anim-slide-left {
+  animation: slide-in-left var(--dur-3) var(--ease-out) both;
+}
+.anim-slide-right {
+  animation: slide-in-right var(--dur-3) var(--ease-out) both;
+}
+
+/* A blinking caret for streaming text; stops (stays visible) under reduced motion. */
+.stream-caret {
+  display: inline-block;
+  width: 0.5em;
+  height: 1.05em;
+  margin-left: 1px;
+  vertical-align: text-bottom;
+  /* under --r-tiny so the caret never reads as a pill */
+  border-radius: 2px;
+  background: var(--accent);
+  animation: caret-blink 1s steps(1) infinite;
+}
+
+:root[data-motion='reduced'] {
+  --dur-2: 0ms;
+  --dur-3: 0ms;
+  --dur-4: 80ms;
+}
+
+:root[data-motion='reduced'] :is(.anim-pop, .anim-rise, .anim-toast, .anim-slide-left, .anim-slide-right) {
+  animation-name: fade-in;
+  animation-duration: 80ms;
+  animation-timing-function: linear;
+}
+
+:root[data-motion='reduced'] .stream-caret {
+  animation: none;
+}

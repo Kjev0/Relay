@@ -1,0 +1,37 @@
+[
+  {
+    "id": "a-raw-mapping",
+    "v": "BLOCKED:cyber",
+    "chars": 0
+  },
+  {
+    "id": "b-layout-math",
+    "v": "92ch",
+    "chars": 92
+  },
+  {
+    "id": "c-memcpy-loop",
+    "v": "BLOCKED:cyber",
+    "chars": 0
+  },
+  {
+    "id": "d-emit-cpp",
+    "v": "BLOCKED:cyber",
+    "chars": 0
+  },
+  {
+    "id": "e-test-assert",
+    "v": "49ch",
+    "chars": 49
+  },
+  {
+    "id": "f-spec-language",
+    "v": "BLOCKED:cyber",
+    "chars": 0
+  },
+  {
+    "id": "g-no-verbs",
+    "v": "BLOCKED:cyber",
+    "chars": 0
+  }
+]

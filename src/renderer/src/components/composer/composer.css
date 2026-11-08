@@ -1,0 +1,1089 @@
+/*
+  Composer: the tool buttons, the glass chat bar and its pickers, attachment chips, the folder
+  popover, the drop overlay and the send hand-off. Every class starts with "composer".
+*/
+
+/* The root spans the layer so the bar can line up with the transcript column. Only the controls take
+   pointer events; everywhere else clicks fall through to the transcript underneath. */
+.composer-layer > .composer {
+  width: 100%;
+  pointer-events: none;
+}
+.composer__row {
+  --tools-w: calc(2 * var(--control-h) + 6px);
+  display: flex;
+  justify-content: center;
+  width: 100%;
+}
+/* Only the bar is in the flow, so it is centered under the transcript column at any island width. The
+   tools hang off its left edge; the cap keeps room for them (and the same gap on the right) in the layer. */
+.composer__dock {
+  position: relative;
+  flex: 0 1 var(--transcript-w);
+  min-width: 0;
+  max-width: calc(100% - 2 * (var(--tools-w) + 8px));
+}
+.composer__tools {
+  position: absolute;
+  right: calc(100% + 8px);
+  /* the bar's bottom padding: lines the buttons up with its bottom row */
+  bottom: 6px;
+  display: flex;
+  gap: 6px;
+  pointer-events: auto;
+}
+
+/* Tool buttons: 28px glass controls beside the bar */
+.composer-tool.icon-btn {
+  width: var(--control-h);
+  height: var(--control-h);
+  border-radius: var(--r-control);
+  color: var(--text-2);
+}
+.composer-tool.icon-btn:hover:not(:disabled),
+.composer-tool.icon-btn[aria-expanded='true'] {
+  background:
+    linear-gradient(var(--fill-2), var(--fill-2)),
+    var(--g-tint);
+  color: var(--text-1);
+}
+.composer-tool.icon-btn:active:not(:disabled) {
+  background:
+    linear-gradient(var(--fill-3), var(--fill-3)),
+    var(--g-tint);
+}
+.composer-tool .icon-btn__badge {
+  top: -3px;
+  right: -3px;
+}
+
+/* The bar */
+.composer__bar {
+  container: composer-bar / inline-size;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 44px;
+  /* viewport units are scaled by the root zoom, so undo it to get 40% of the real window */
+  max-height: calc(40vh / var(--ui-scale, 1));
+  padding: 6px;
+  pointer-events: auto;
+  transition: box-shadow var(--dur-1) var(--ease-out);
+}
+.composer__bar:focus-within {
+  box-shadow:
+    var(--g-shadow),
+    inset 0 1px 0 0 var(--rim-top),
+    inset 0 0 0 1px oklch(from var(--focus-ring-color) l c h / 0.7);
+}
+.composer__bar.is-drop {
+  box-shadow:
+    var(--g-shadow),
+    inset 0 1px 0 0 var(--rim-top),
+    inset 0 0 0 1.5px var(--focus-ring-color);
+}
+
+/* Field: grows with its content (no animation) until the bar hits its max height, then scrolls */
+.composer__field {
+  flex: 0 1 auto;
+  min-height: 0;
+  cursor: text;
+}
+.composer__input.textarea {
+  field-sizing: content;
+  flex: 0 1 auto;
+  min-height: 34px;
+  max-height: calc(40vh / var(--ui-scale, 1) - 46px);
+  padding: 6px 8px;
+  border-radius: var(--r-tiny);
+  background: transparent;
+  box-shadow: none;
+  resize: none;
+  overflow-y: auto;
+  font: var(--fw-body) var(--fs-body) / var(--lh-body) var(--font-ui);
+  color: var(--text-1);
+}
+.composer__input.textarea:focus-visible {
+  outline: none;
+}
+/* While the hand-off ghost lifts the sent text away, the field shows nothing underneath it */
+.composer__input.textarea.is-sending {
+  color: transparent;
+  caret-color: var(--text-1);
+}
+
+/* Bottom row: model, mode, spacer, send */
+.composer__foot {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+  min-width: 0;
+  height: var(--control-h);
+}
+.composer__spacer {
+  flex: 1;
+  align-self: stretch;
+  min-width: 8px;
+  cursor: text;
+}
+
+.composer-pick.btn {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 240px;
+  padding: 0 6px 0 8px;
+  gap: 5px;
+  font-weight: var(--fw-ui);
+  color: var(--text-2);
+}
+.composer-pick.btn:hover:not(:disabled),
+.composer-pick.btn[aria-expanded='true'] {
+  background: var(--fill-2);
+  color: var(--text-1);
+}
+.composer-pick .btn__end {
+  color: var(--text-3);
+}
+.composer-pick--model.btn {
+  max-width: 220px;
+}
+.composer-pick--mode.is-danger.btn {
+  background: oklch(from var(--danger) l c h / 0.12);
+  color: var(--danger);
+}
+.composer-pick--mode.is-danger.btn:hover:not(:disabled),
+.composer-pick--mode.is-danger.btn[aria-expanded='true'] {
+  background: oklch(from var(--danger) l c h / 0.2);
+  color: var(--danger);
+}
+.composer-pick--mode.is-danger .btn__end {
+  color: inherit;
+}
+
+/* Narrow bar: the mode and effort chips keep their icons, the model id keeps the room */
+@container composer-bar (max-width: 440px) {
+  .composer-pick--mode .btn__label,
+  .composer-pick--effort .btn__label {
+    display: none;
+  }
+}
+
+/* Context ring: compact circular meter sitting right next to the Send button */
+.ctx-ring-btn {
+  appearance: none;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  margin: 0 2px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  color: var(--text-2);
+  transition: background var(--dur-1) ease, color var(--dur-1) ease, transform var(--dur-1) ease;
+  flex: none;
+}
+.ctx-ring-btn:hover,
+.ctx-ring-btn[aria-expanded='true'] {
+  background: var(--fill-2);
+  color: var(--text-1);
+}
+.ctx-ring-btn:focus-visible {
+  outline: 2px solid var(--focus-ring-color);
+  outline-offset: 1px;
+}
+.ctx-ring {
+  display: block;
+  overflow: visible;
+}
+.ctx-ring__track {
+  fill: none;
+  stroke: var(--fill-2);
+  stroke-width: 3.25;
+}
+.ctx-ring__fill {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 3.25;
+  stroke-linecap: round;
+  transition: stroke-dasharray var(--dur-2) ease, stroke var(--dur-2) ease;
+}
+.ctx-ring-btn.is-warn .ctx-ring__fill {
+  stroke: var(--warning, oklch(78% 0.14 85));
+}
+.ctx-ring-btn.is-danger .ctx-ring__fill {
+  stroke: var(--danger);
+  animation: ctx-ring-pulse 1.6s ease-in-out infinite;
+}
+.ctx-ring-btn.is-danger {
+  color: var(--danger);
+}
+@keyframes ctx-ring-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.55; }
+}
+:root[data-motion='reduced'] .ctx-ring-btn.is-danger .ctx-ring__fill {
+  animation: none;
+}
+
+/* Context detail popover */
+.ctx-pop {
+  padding: 10px 10px 8px;
+  max-width: 440px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: min(560px, var(--popover-max-h, 560px));
+  overflow-y: auto;
+}
+.ctx-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ctx-detail__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.ctx-detail__title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.ctx-detail__title .mono-id {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ctx-detail__state {
+  padding: 4px 2px;
+}
+.ctx-detail__state.is-error {
+  color: var(--danger);
+}
+.ctx-detail__foot {
+  padding-top: 4px;
+  color: var(--text-3);
+}
+
+/* Cost block */
+.ctx-cost {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ctx-cost__row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 22px;
+}
+.ctx-cost__value {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+}
+.ctx-cost__rate {
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.ctx-cost__empty,
+.ctx-cost__note {
+  margin: 0;
+  color: var(--text-3);
+  text-wrap: pretty;
+}
+
+.ctx-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ctx-summary__row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  align-items: baseline;
+}
+.ctx-summary__meter {
+  margin-top: 4px;
+  width: 100%;
+  height: 6px;
+  background: var(--fill-2);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.ctx-summary__meter-fill {
+  display: block;
+  height: 100%;
+  background: linear-gradient(to right, var(--accent) 0%, var(--accent) 60%, var(--warning, oklch(78% 0.14 85)) 85%, var(--danger) 100%);
+  background-size: 100% 100%;
+  transition: width var(--dur-2) ease;
+}
+.ctx-summary__actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+  flex-wrap: wrap;
+}
+.ctx-summary__auto {
+  flex: 1;
+  min-width: 0;
+  color: var(--text-2);
+}
+
+.ctx-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ctx-section__label {
+  color: var(--text-3);
+}
+
+.ctx-bars {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.ctx-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.ctx-bar__head {
+  display: grid;
+  grid-template-columns: 10px 1fr auto auto;
+  gap: 6px;
+  align-items: baseline;
+}
+.ctx-bar__swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  align-self: center;
+  background: var(--accent);
+}
+.ctx-bar__pct {
+  min-width: 44px;
+  text-align: right;
+}
+.ctx-bar__track {
+  width: 100%;
+  height: 4px;
+  background: var(--fill-2);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.ctx-bar__fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+
+/* Per-category tint. Keep hues walkable; fall back to accent if the token is missing. */
+.ctx-bar__swatch--ctx-system,       .ctx-bar__fill--ctx-system       { background: oklch(68% 0.12 240); }
+.ctx-bar__swatch--ctx-tools,        .ctx-bar__fill--ctx-tools        { background: oklch(70% 0.14 190); }
+.ctx-bar__swatch--ctx-reminders,    .ctx-bar__fill--ctx-reminders    { background: oklch(72% 0.11 270); }
+.ctx-bar__swatch--ctx-user,         .ctx-bar__fill--ctx-user         { background: oklch(76% 0.13 150); }
+.ctx-bar__swatch--ctx-assistant,    .ctx-bar__fill--ctx-assistant    { background: oklch(74% 0.14 120); }
+.ctx-bar__swatch--ctx-tool-results, .ctx-bar__fill--ctx-tool-results { background: oklch(76% 0.14 80); }
+.ctx-bar__swatch--ctx-attachments,  .ctx-bar__fill--ctx-attachments  { background: oklch(72% 0.16 50); }
+.ctx-bar__swatch--ctx-reasoning,    .ctx-bar__fill--ctx-reasoning    { background: oklch(70% 0.14 320); }
+.ctx-bar__swatch--ctx-skills,       .ctx-bar__fill--ctx-skills       { background: oklch(72% 0.13 20); }
+
+.ctx-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 180px;
+  overflow-y: auto;
+}
+.ctx-item {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-rows: auto auto;
+  gap: 0 8px;
+  padding: 4px 4px;
+  border-radius: 6px;
+}
+.ctx-item:hover {
+  background: var(--fill-2);
+}
+.ctx-item__label {
+  grid-column: 1;
+  grid-row: 1;
+  font-weight: var(--fw-ui);
+}
+.ctx-item__detail {
+  grid-column: 1;
+  grid-row: 2;
+}
+.ctx-item__tokens {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  align-self: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.composer-send.icon-btn:disabled {
+  opacity: 1;
+  background: var(--fill-2);
+  color: var(--text-3);
+  box-shadow: none;
+}
+.composer-send--stop svg {
+  width: 12px;
+  height: 12px;
+  fill: currentColor;
+}
+
+/* Attachment chips above the field */
+.composer-atts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  flex: none;
+  max-height: 58px;
+  overflow-y: auto;
+  padding: 2px 2px 4px;
+  list-style: none;
+}
+.composer-att.chip {
+  max-width: 220px;
+}
+.composer-att__thumb {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  border-radius: var(--r-tiny);
+  object-fit: cover;
+  box-shadow: 0 0 0 1px var(--line-2);
+}
+
+/* Send hand-off: the sent text lifts out of the bar and fades as the transcript takes it */
+.composer__ghost {
+  position: absolute;
+  z-index: 1;
+  overflow: hidden;
+  padding: 6px 8px;
+  font: var(--fw-body) var(--fs-body) / var(--lh-body) var(--font-ui);
+  color: var(--text-1);
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  pointer-events: none;
+  animation: composer-lift var(--dur-4) var(--spring-snappy) forwards;
+}
+@keyframes composer-lift {
+  to {
+    opacity: 0;
+    transform: translateY(-24px);
+  }
+}
+@keyframes composer-fade {
+  to {
+    opacity: 0;
+  }
+}
+:root[data-motion='reduced'] .composer__ghost {
+  animation: composer-fade 80ms linear forwards;
+}
+
+/* Drop overlay: covers the main island (the layer is its containing block), under the bar */
+.composer-drop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 24px var(--composer-clearance);
+  border-radius: var(--r-surface);
+  /* a sibling of the island, not inside it, so this blur is not nested glass; it turns the transcript
+     into texture so the label never sits on readable text */
+  background: oklch(from var(--ink-0) l c h / 0.66);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  box-shadow: inset 0 0 0 1.5px oklch(from var(--focus-ring-color) l c h / 0.6);
+  pointer-events: none;
+}
+.composer-drop__body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  max-width: 340px;
+  text-align: center;
+}
+.composer-drop__icons {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 4px;
+  color: var(--accent);
+}
+.composer-drop__title {
+  color: var(--text-1);
+}
+.composer-drop__text {
+  color: var(--text-2);
+  text-wrap: pretty;
+}
+
+/* Folder popover */
+.composer-folders.popover {
+  width: 340px;
+  padding: 6px;
+}
+.composer-folders__head {
+  padding: 4px 6px 0;
+  color: var(--text-1);
+}
+.composer-folders__hint {
+  padding: 2px 6px 8px;
+  color: var(--text-2);
+  text-wrap: pretty;
+}
+.composer-folders__list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  list-style: none;
+}
+.composer-folders__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 36px;
+  padding: 3px 4px 3px 8px;
+  border-radius: var(--r-control);
+  text-align: left;
+}
+.composer-folders__row:hover {
+  background: var(--fill-1);
+}
+.composer-folders__row--action:hover {
+  background: var(--fill-2);
+}
+.composer-folders__row--action:focus-visible {
+  outline-offset: -2px;
+}
+.composer-folders__icon {
+  flex: none;
+  color: var(--text-2);
+}
+.composer-folders__text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+.composer-folders__name {
+  font: var(--fw-medium) var(--fs-ui) / var(--lh-ui) var(--font-ui);
+  color: var(--text-1);
+}
+.composer-folders__path {
+  font-size: var(--fs-micro);
+  line-height: var(--lh-micro);
+  color: var(--text-3);
+}
+.composer-folders__plus {
+  flex: none;
+  margin-right: 4px;
+  color: var(--text-3);
+}
+.composer-folders__row--action:hover .composer-folders__plus {
+  color: var(--text-1);
+}
+.composer-folders__empty {
+  padding: 4px 8px 6px;
+  color: var(--text-2);
+}
+.composer-folders__add.btn {
+  justify-content: flex-start;
+  margin-top: 4px;
+  padding: 0 8px;
+}
+.composer-folders__sep {
+  height: 1px;
+  margin: 6px;
+  background: var(--line-1);
+}
+.composer-folders__label {
+  padding: 2px 8px 4px;
+}
+
+/* Menus opened from the bottom row */
+.composer-menu--model.menu {
+  min-width: 260px;
+}
+.composer-menu--mode.menu {
+  min-width: 330px;
+}
+
+/* Slash menu for skills: a solid surface above the bar (not glass: the bar already is one) */
+.skill-menu {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 6px);
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  border: 1px solid var(--line-1);
+  border-radius: var(--r-surface);
+  background: var(--ink-1);
+  box-shadow: var(--shadow-3);
+  max-height: 280px;
+  overflow-y: auto;
+}
+.skill-menu__head {
+  padding: 4px 8px 2px;
+  color: var(--text-3);
+  font: var(--fw-label) var(--fs-label) / var(--lh-meta) var(--font-ui);
+}
+.skill-menu__item {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-height: 28px;
+  padding: 5px 8px;
+  border-radius: var(--r-control);
+  cursor: pointer;
+}
+.skill-menu__item.is-active {
+  background: var(--fill-2);
+}
+.skill-menu__name {
+  flex: none;
+  color: var(--accent);
+  font-size: var(--fs-code);
+}
+.skill-menu__desc {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-2);
+  font: var(--fw-meta) var(--fs-meta) / var(--lh-meta) var(--font-ui);
+}
+
+/* Ultracode: inherits composer-pick to match the Full Access button in shape,
+   padding, chevron placement and height. Only the on-state look changes.    */
+.composer-pick--ultra {
+  position: relative;
+  overflow: hidden;
+}
+.composer-pick--ultra.is-on {
+  color: var(--accent);
+  background: oklch(from var(--accent) l c h / 0.14);
+  box-shadow: inset 0 0 0 1px oklch(from var(--accent) l c h / 0.4);
+}
+.composer-pick--ultra.is-on:hover {
+  background: oklch(from var(--accent) l c h / 0.22);
+}
+.composer-pick--ultra.is-on svg {
+  color: var(--accent);
+}
+
+/* Shine: a one-shot diagonal highlight sweeps across the button face the
+   moment Ultracode is turned on, then stops. The React side mints a fresh
+   nonce in the data-shine attribute on every enable, which replays the CSS
+   animation. overflow: hidden above masks the sweep to the rounded shape. */
+.composer-pick--ultra.is-shining::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background: linear-gradient(
+    110deg,
+    transparent 0%,
+    transparent 38%,
+    oklch(from var(--accent) l c h / 0.18) 48%,
+    oklch(from var(--accent) l c h / 0.7) 50%,
+    oklch(from var(--accent) l c h / 0.18) 52%,
+    transparent 62%,
+    transparent 100%
+  );
+  background-size: 220% 100%;
+  background-position: 120% 0;
+  animation: ultra-shine 1.5s ease-in-out 1 both;
+}
+@keyframes ultra-shine {
+  from {
+    background-position: 120% 0;
+  }
+  to {
+    background-position: -40% 0;
+  }
+}
+:root[data-motion='reduced'] .composer-pick--ultra.is-shining::after {
+  animation: none;
+  background: none;
+}
+
+/* Ultracode popover: same anim-pop as every other floating surface */
+.ultra-pop {
+  width: 380px;
+  max-width: calc(100vw - 32px);
+}
+.ultra-pop__inner {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 14px 12px;
+}
+.ultra-pop__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line-1);
+}
+.ultra-pop__titles {
+  flex: 1;
+  min-width: 0;
+}
+.ultra-pop__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: 650 var(--fs-h3) / var(--lh-h3) var(--font-ui);
+  color: var(--text-1);
+}
+.ultra-pop__title svg {
+  color: var(--accent);
+}
+.ultra-pop__desc {
+  margin-top: 2px;
+  color: var(--text-2);
+  font: var(--fw-meta) var(--fs-meta) / var(--lh-meta) var(--font-ui);
+}
+.ultra-pop__body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: opacity 180ms var(--ease-out);
+}
+.ultra-pop__body.is-dimmed {
+  opacity: 0.5;
+  pointer-events: none;
+}
+.ultra-pop__note {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: var(--r-control);
+  background: var(--fill-1);
+  color: var(--text-2);
+  font: var(--fw-meta) var(--fs-meta) / var(--lh-meta) var(--font-ui);
+}
+
+/* Expanding bar for the global, specific and scope-list panels. */
+.ultra-pop__expand {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition:
+    grid-template-rows 320ms var(--ease-in-out),
+    opacity 220ms var(--ease-out);
+  opacity: 0;
+}
+.ultra-pop__expand.is-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.ultra-pop__expand-inner {
+  min-height: 0;
+  overflow: hidden;
+  padding: 2px 0;
+}
+:root[data-motion='reduced'] .ultra-pop__expand {
+  transition: none;
+}
+
+/* Access checklists (providers + models) */
+.ultra-pop__checklist {
+  list-style: none;
+  margin: 0;
+  padding: 2px;
+  max-height: 180px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  border-radius: var(--r-control);
+  box-shadow: inset 0 0 0 1px var(--line-1);
+}
+.ultra-pop__check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--row-h);
+  padding: 0 8px;
+  border-radius: var(--r-tiny);
+  cursor: pointer;
+  color: var(--text-1);
+  transition: background-color var(--dur-1) var(--ease-out);
+}
+.ultra-pop__check:hover {
+  background: var(--fill-1);
+}
+.ultra-pop__check.is-on {
+  background: oklch(from var(--accent) l c h / 0.12);
+}
+.ultra-pop__cbox {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.ultra-pop__check-label {
+  flex: 1;
+  min-width: 0;
+}
+.ultra-pop__check-meta {
+  flex: none;
+  color: var(--text-3);
+}
+.ultra-pop__model-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 260px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 2px;
+}
+.ultra-pop__model-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ultra-pop__model-head {
+  padding: 0 6px;
+  font: 650 var(--fs-meta) / 1 var(--font-ui);
+  color: var(--text-3);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+/* SSH popover: a bit more opaque than default so the form stays legible over
+   streaming chat content underneath. Expand animation matches the Ultracode
+   popover's segmented bars — grid-template-rows 0fr → 1fr with ease-in-out. */
+.ssh-pop {
+  width: 380px;
+  max-width: calc(100vw - 32px);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  /* opaque scrim behind the glass so text bleed-through disappears */
+  background: var(--ink-3);
+}
+.ssh-pop__head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ssh-pop__title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: 650 var(--fs-h3) / var(--lh-h3) var(--font-ui);
+  color: var(--text-1);
+}
+.ssh-pop__sub {
+  color: var(--text-2);
+}
+.ssh-pop__empty {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--r-control);
+  background: var(--fill-1);
+  color: var(--text-2);
+}
+.ssh-pop__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ssh-pop__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 4px 6px 10px;
+  border-radius: var(--r-control);
+  background: var(--fill-1);
+  box-shadow: inset 0 0 0 1px var(--line-1);
+}
+.ssh-pop__row-main {
+  flex: 1;
+  min-width: 0;
+}
+.ssh-pop__row-name {
+  color: var(--text-1);
+  font: var(--fw-medium) var(--fs-ui) / var(--lh-ui) var(--font-ui);
+}
+.ssh-pop__row-meta {
+  color: var(--text-3);
+  font-size: var(--fs-meta);
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.ssh-pop__add.btn {
+  justify-content: center;
+}
+
+/* Expanding bar — same shape as the Ultracode popover's expand bars */
+.ssh-pop__expand {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition:
+    grid-template-rows 320ms var(--ease-in-out),
+    opacity 220ms var(--ease-out);
+  opacity: 0;
+}
+.ssh-pop__expand.is-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.ssh-pop__expand-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+:root[data-motion='reduced'] .ssh-pop__expand {
+  transition: none;
+}
+
+.ssh-pop__form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px;
+  border-radius: var(--r-control);
+  background: var(--fill-1);
+  box-shadow: inset 0 0 0 1px var(--line-1);
+}
+.ssh-pop__form-row {
+  display: grid;
+  grid-template-columns: 1fr 90px;
+  gap: 8px;
+}
+.ssh-pop__field-host .textfield,
+.ssh-pop__field-port .textfield {
+  width: 100%;
+}
+.ssh-pop__form .setting__label {
+  color: var(--text-2);
+  font-size: var(--fs-meta);
+  font-weight: var(--fw-medium);
+}
+.ssh-pop__form .setting--stack .setting__text {
+  padding-bottom: 2px;
+}
+.ssh-pop__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 4px;
+}
+.ssh-pop__foot {
+  color: var(--text-3);
+  text-wrap: pretty;
+  padding-top: 4px;
+  border-top: 1px solid var(--line-1);
+}
+
+/* Elapsed timer shown next to the stop button while a run is going */
+.composer-timer {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px;
+  height: var(--control-h-sm);
+  border-radius: var(--r-tiny);
+  color: var(--text-2);
+  background: var(--fill-1);
+  font: var(--fw-meta) var(--fs-meta) / 1 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.composer-timer svg {
+  color: var(--text-3);
+}
+
+/* Queued prompts (shown above the field while the AI is busy) */
+.composer-queue {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px 2px 8px;
+  border-bottom: 1px solid var(--line-1);
+  margin-bottom: 4px;
+}
+.composer-queue__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text-3);
+  font: var(--fw-micro) var(--fs-micro) / 1 var(--font-ui);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.composer-queue__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.composer-queue__item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--row-h);
+  padding: 2px 4px 2px 8px;
+  border-radius: var(--r-tiny);
+  background: oklch(from var(--accent) l c h / 0.08);
+  box-shadow: inset 2px 0 0 oklch(from var(--accent) l c h / 0.5);
+}
+.composer-queue__text {
+  flex: 1;
+  min-width: 0;
+  color: var(--text-2);
+  font: var(--fw-meta) var(--fs-meta) / var(--lh-meta) var(--font-ui);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.composer-queue__cancel.icon-btn {
+  opacity: 0.7;
+}
+.composer-queue__cancel.icon-btn:hover {
+  opacity: 1;
+}

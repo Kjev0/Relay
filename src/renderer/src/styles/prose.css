@@ -1,0 +1,158 @@
+/*
+  .prose: rendered markdown (chat messages, scratchpad preview). 14px/22px Figtree, code on solid
+  --code-bg, headings in Bricolage from h2 up. Put .prose on the element that wraps react-markdown output.
+*/
+
+.prose {
+  font: var(--fw-body) var(--fs-body) / var(--lh-body) var(--font-ui);
+  color: var(--text-1);
+  text-wrap: pretty;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.prose > :first-child {
+  margin-top: 0;
+}
+.prose > :last-child {
+  margin-bottom: 0;
+}
+
+.prose p,
+.prose ul,
+.prose ol,
+.prose blockquote,
+.prose table,
+.prose pre,
+.prose hr {
+  margin: 0 0 var(--sp-2);
+}
+
+.prose h1,
+.prose h2,
+.prose h3,
+.prose h4 {
+  margin: var(--sp-4) 0 var(--sp-1_5);
+  color: var(--text-1);
+  text-wrap: balance;
+}
+.prose h1 {
+  font: var(--fw-display) var(--fs-h1) / var(--lh-h1) var(--font-display);
+  letter-spacing: -0.015em;
+}
+.prose h2 {
+  font: var(--fw-display) var(--fs-h2) / var(--lh-h2) var(--font-display);
+  letter-spacing: -0.01em;
+}
+.prose h3,
+.prose h4 {
+  font: 650 var(--fs-h3) / var(--lh-h3) var(--font-ui);
+}
+
+.prose strong {
+  font-weight: var(--fw-strong);
+}
+
+.prose a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-color: oklch(from var(--accent) l c h / 0.45);
+}
+.prose a:hover {
+  text-decoration-color: currentColor;
+}
+
+.prose ul,
+.prose ol {
+  padding-left: 1.4em;
+}
+.prose li + li {
+  margin-top: 2px;
+}
+.prose li > ul,
+.prose li > ol {
+  margin: 2px 0 0;
+}
+.prose li::marker {
+  color: var(--text-3);
+}
+.prose ul.contains-task-list {
+  list-style: none;
+  padding-left: 0.2em;
+}
+.prose .task-list-item input[type='checkbox'] {
+  margin: 0 6px 0 0;
+  vertical-align: -1px;
+  accent-color: var(--accent-fill);
+}
+
+.prose blockquote {
+  padding: 2px 0 2px var(--sp-3);
+  border-left: 2px solid var(--line-2);
+  color: var(--text-2);
+}
+
+.prose hr {
+  border: 0;
+  border-top: 1px solid var(--line-2);
+  margin: var(--sp-4) 0;
+}
+
+.prose :not(pre) > code {
+  font: 450 0.92em var(--font-mono);
+  font-variant-ligatures: none;
+  background: var(--code-inline-bg);
+  border-radius: var(--r-tiny);
+  padding: 0.1em 0.35em;
+}
+
+.prose pre {
+  background: var(--code-bg);
+  color: var(--text-1);
+  font: var(--fw-code) var(--fs-code) / var(--lh-code) var(--font-mono);
+  font-variant-ligatures: none;
+  tab-size: 2;
+  border: 1px solid var(--line-1);
+  border-radius: var(--r-surface);
+  padding: 10px 12px;
+  overflow: auto;
+  text-shadow: none;
+}
+.prose pre code {
+  font: inherit;
+  background: none;
+  padding: 0;
+}
+
+.prose table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+}
+.prose th,
+.prose td {
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--line-1);
+  text-align: left;
+  vertical-align: top;
+}
+.prose th {
+  font-weight: var(--fw-strong);
+  color: var(--text-2);
+  border-bottom-color: var(--line-2);
+}
+
+.prose img {
+  border-radius: var(--r-control);
+  max-height: 360px;
+}
+
+.prose kbd {
+  font: var(--fw-micro) var(--fs-micro) / 16px var(--font-mono);
+  padding: 0 5px;
+  border-radius: var(--r-tiny);
+  background: var(--fill-2);
+  box-shadow: inset 0 -1px 0 var(--line-2);
+}

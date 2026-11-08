@@ -1,0 +1,91 @@
+{
+  "name": "prism-ide",
+  "productName": "Prism",
+  "version": "0.1.0",
+  "description": "A liquid-glass, multi-provider AI IDE in the spirit of Claude Code.",
+  "main": "./out/main/index.js",
+  "private": true,
+  "scripts": {
+    "dev": "electron-vite dev",
+    "dev:test": "electron-vite dev -- --prism-display=secondary",
+    "build": "electron-vite build",
+    "preview": "electron-vite preview",
+    "web": "vite --config vite.web.config.ts",
+    "typecheck:node": "tsc --noEmit -p tsconfig.node.json",
+    "typecheck:web": "tsc --noEmit -p tsconfig.web.json",
+    "typecheck": "npm run typecheck:node && npm run typecheck:web",
+    "test:parser": "node --experimental-strip-types --no-warnings tests/parseSSE.test.ts",
+    "build:cli": "node scripts/build-cli.mjs",
+    "cli": "node scripts/build-cli.mjs && node out/cli/prism.js",
+    "dist:win": "electron-vite build && electron-builder --win",
+    "dist:linux": "electron-vite build && electron-builder --linux",
+    "dist:mac": "electron-vite build && electron-builder --mac"
+  },
+  "build": {
+    "appId": "dev.prism.ide",
+    "productName": "Prism",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "out/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": "nsis"
+    },
+    "linux": {
+      "target": [
+        "tar.gz"
+      ],
+      "category": "Development",
+      "maintainer": "dev.prism.ide",
+      "desktop": {
+        "entry": {
+          "Name": "Prism",
+          "Comment": "A liquid-glass, multi-provider AI IDE",
+          "Categories": "Development;IDE;"
+        }
+      }
+    },
+    "mac": {
+      "target": "dmg",
+      "category": "public.app-category.developer-tools"
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^5.2.0",
+    "electron": "^44.7.0",
+    "electron-builder": "^26.15.3",
+    "electron-vite": "^5.0.0",
+    "esbuild": "^0.25.12",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.7"
+  },
+  "dependencies": {
+    "@codemirror/commands": "^6.11.1",
+    "@codemirror/lang-markdown": "^6.5.2",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/search": "^6.7.2",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.43.14",
+    "@fontsource-variable/bricolage-grotesque": "^5.3.0",
+    "@fontsource-variable/figtree": "^5.3.0",
+    "@fontsource-variable/jetbrains-mono": "^5.3.0",
+    "@lezer/highlight": "^1.2.5",
+    "diff": "^9.0.0",
+    "fast-glob": "^3.3.3",
+    "fflate": "^0.8.3",
+    "ignore": "^7.0.12",
+    "lucide-react": "^1.55.0",
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0",
+    "react-markdown": "^10.1.0",
+    "rehype-highlight": "^7.0.2",
+    "remark-gfm": "^4.0.1",
+    "zustand": "^5.0.15"
+  }
+}

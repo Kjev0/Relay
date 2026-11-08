@@ -1,0 +1,671 @@
+/*
+  Prism design brief
+
+  Luminous, fluid, precise.
+  - Base: a dark blue-violet ink (Nebula ink-0 oklch(0.13 0.035 285)), tinted per palette, never slate or pure black.
+  - Accent: one text-safe accent per palette, used only on interactive things (links, focus, primary
+    button, active toggle). Lagoon's accent is cyan and Orchid's is pink; only Nebula is violet.
+  - Color lives behind the glass: aurora hues appear only in the backdrop and the optional edge glow.
+    Transcript, code and inputs sit on near-solid ink so text stays at 4.5:1 or better.
+  - Type: Bricolage Grotesque for headings at 16px and up, Figtree for UI and prose,
+    JetBrains Mono for code, paths, model ids and token counts.
+  - Shape: one soft radius scale, 12px surfaces / 8px controls / 6px small parts. No pills;
+    circles only for status dots.
+  - Motion budget: ambient drift at 30 fps, the optional racing glow, one send hand-off, and
+    90-140ms state changes. Nothing else moves.
+  - Declared exceptions (asked for by the user): the multi-hue aurora backdrop, glass on chrome
+    surfaces (sidebar, composer, popovers, toasts), and the racing edge glow.
+
+  Mode switches are data attributes on <html>, written by lib/theme.ts:
+    data-palette   nebula | lagoon | orchid
+    data-theme     dark | light            (system already resolved)
+    data-material  colorful | glass | faux (glass = OS acrylic/vibrancy shows through)
+    data-motion    full | reduced
+    data-perf      on | off                (performance mode in effect)
+    data-focused   true | false            (window focus)
+    data-maximized true | false
+    data-platform  win32 | darwin | linux | web
+    data-glow      on | off
+    data-dpr       1 | 2                   (device pixel ratio bucket, for weight tuning)
+  and two custom properties: --glass-scrim (0-1) and --ui-scale (CSS zoom on the root).
+
+  Palette blocks below the base tokens are generated (report 02, appendix A). Do not edit them by hand;
+  add per-palette extensions in the "Palette extensions" blocks at the end of this file.
+*/
+
+:root {
+  color-scheme: dark;
+
+  /* Families. Fontsource names carry the "Variable" suffix. */
+  --font-ui: 'Figtree Variable', 'Segoe UI Variable Text', 'Segoe UI', 'SF Pro Text', 'Noto Sans', sans-serif;
+  --font-display: 'Bricolage Grotesque Variable', var(--font-ui);
+  --font-mono: 'JetBrains Mono Variable', 'Cascadia Mono', 'SF Mono', Menlo, 'DejaVu Sans Mono', monospace;
+
+  /* Type scale (size / line height). UI 13px, prose 14px, code 12.5px. */
+  --fs-micro: 11px;
+  --lh-micro: 14px;
+  --fs-meta: 12px;
+  --lh-meta: 16px;
+  --fs-label: 12px;
+  --lh-label: 16px;
+  --fs-ui: 13px;
+  --lh-ui: 18px;
+  --fs-body: 14px;
+  --lh-body: 22px;
+  --fs-code: 12.5px;
+  --lh-code: 20px;
+  --fs-h3: 14px;
+  --lh-h3: 20px;
+  --fs-h2: 16px;
+  --lh-h2: 22px;
+  --fs-h1: 18px;
+  --lh-h1: 24px;
+  --fs-title: 20px;
+  --lh-title: 24px;
+  --fs-display: 28px;
+  --lh-display: 32px;
+
+  /* Variable-font weights. Thin weights wash out under grayscale AA, so UI text never goes below 440. */
+  --fw-micro: 560;
+  --fw-meta: 470;
+  --fw-label: 600;
+  --fw-ui: 480;
+  --fw-body: 440;
+  --fw-code: 430;
+  --fw-medium: 540;
+  --fw-strong: 620;
+  --fw-display: 620;
+
+  /* Spacing: 4px grid with 2px half steps. */
+  --sp-0_5: 2px;
+  --sp-1: 4px;
+  --sp-1_5: 6px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+  --sp-10: 40px;
+
+  /* Radius: one soft position. Inset elements use max(var(--radius) - inset, var(--r-tiny)). */
+  --radius: 12px;
+  --r-surface: var(--radius);
+  --r-control: calc(var(--radius) - 4px);
+  --r-tiny: calc(var(--radius) - 6px);
+  --r-window: 8px;
+
+  /* Layout metrics */
+  --titlebar-h: 36px;
+  --sidebar-w: 240px;
+  --scratch-w: 300px;
+  --gutter: 6px;
+  --control-h: 28px;
+  --control-h-sm: 24px;
+  --row-h: 28px;
+  --icon: 16px;
+  --icon-sm: 14px;
+  --caption-w: 46px;
+  --transcript-w: 720px;
+  --composer-w: 760px;
+  /* Space the composer occupies at the bottom of the main island. The Composer may update it. */
+  --composer-clearance: 112px;
+
+  /* Stacking */
+  --z-backdrop: 0;
+  --z-app: 1;
+  --z-composer: 10;
+  --z-notices: 20;
+  --z-dialog: 100;
+  --z-popover: 200;
+  --z-tooltip: 300;
+  --z-glow: 1000;
+
+  /* Motion: hover/press 90ms, popover/tooltip 140ms, panels 200ms, send hand-off 220ms. */
+  --dur-1: 90ms;
+  --dur-2: 140ms;
+  --dur-3: 200ms;
+  --dur-4: 220ms;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  /* Apple .snappy (bounce 0.15) as a linear() curve; the shape depends only on bounce. */
+  --spring-snappy: linear(0, 0.006 1.3%, 0.025 2.8%, 0.056 4.3%, 0.095 5.8%, 0.19 8.8%, 0.411 15%, 0.512 18%, 0.61 21.3%, 0.696 24.5%, 0.763 27.5%, 0.823 30.8%, 0.871 34%, 0.912 37.5%, 0.944 41.3%, 0.97 45.5%, 0.988 50.2%, 1 55.8%, 1.006 68%, 1);
+
+  /* Glass recipe per level (report 01, section 7). Tints come from the palette. */
+  --blur-1: 28px;
+  --sat-1: 160%;
+  --blur-2: 24px;
+  --sat-2: 170%;
+  --blur-3: 14px;
+  --sat-3: 180%;
+  --bright-3: 1.04;
+
+  /* Rims and shadows (dark). Shadows are ink-tinted, never colored. */
+  --rim-top: oklch(1 0 0 / 0.16);
+  --rim: oklch(1 0 0 / 0.08);
+  --rim-light: linear-gradient(135deg, oklch(1 0 0 / 0.34) 0%, oklch(1 0 0 / 0.06) 30%, oklch(1 0 0 / 0) 55%, oklch(1 0 0 / 0.1) 100%);
+  --shadow-1: 0 1px 2px oklch(0.06 0.02 285 / 0.4);
+  --shadow-2: 0 1px 1px oklch(0.06 0.02 285 / 0.3), 0 10px 28px -10px oklch(0.06 0.02 285 / 0.55);
+  --shadow-3: 0 1px 1px oklch(0.06 0.02 285 / 0.35), 0 12px 32px -10px oklch(0.06 0.02 285 / 0.6), 0 24px 56px -24px oklch(0.06 0.02 285 / 0.5);
+  --text-shadow-glass: none;
+
+  /* Surfaces derived from the palette (they follow palette, theme and material automatically). */
+  --glass-tint-main: oklch(from var(--ink-1) l c h / 0.66);
+  --titlebar-scrim: oklch(from var(--ink-0) l c h / 0.6);
+  --fill-1: oklch(from var(--text-1) l c h / 0.05);
+  --fill-2: oklch(from var(--text-1) l c h / 0.09);
+  --fill-3: oklch(from var(--text-1) l c h / 0.14);
+  --accent-tint: oklch(from var(--accent-fill) l c h / 0.2);
+  --field-bg: oklch(from var(--ink-0) l c h / 0.55);
+  --field-border: var(--line-strong);
+  --overlay-scrim: oklch(from var(--ink-0) l c h / 0.55);
+  --scrollbar-thumb: oklch(from var(--text-1) l c h / 0.16);
+  --scrollbar-thumb-hover: oklch(from var(--text-1) l c h / 0.3);
+  --danger-fill: oklch(0.55 0.2 20);
+  --danger-on: oklch(0.99 0 0);
+
+  /* Set by lib/theme.ts */
+  --glass-scrim: 0.45;
+  --ui-scale: 1;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --fw-micro: 580;
+  --fw-meta: 490;
+  --fw-label: 620;
+  --fw-ui: 500;
+  --fw-body: 460;
+  --fw-code: 450;
+
+  --rim-top: oklch(1 0 0 / 0.85);
+  --rim: oklch(0.3 0.05 290 / 0.1);
+  --rim-light: linear-gradient(135deg, oklch(1 0 0 / 0.9) 0%, oklch(1 0 0 / 0.2) 35%, oklch(1 0 0 / 0) 60%, oklch(1 0 0 / 0.4) 100%);
+  --shadow-1: 0 1px 2px oklch(0.3 0.05 290 / 0.12);
+  --shadow-2: 0 1px 1px oklch(0.3 0.05 290 / 0.08), 0 10px 28px -12px oklch(0.3 0.06 290 / 0.22);
+  --shadow-3: 0 1px 1px oklch(0.3 0.05 290 / 0.1), 0 12px 32px -10px oklch(0.3 0.08 290 / 0.25), 0 24px 56px -24px oklch(0.3 0.06 290 / 0.2);
+
+  --glass-tint-main: oklch(from var(--ink-1) l c h / 0.82);
+  --titlebar-scrim: oklch(from var(--ink-1) l c h / 0.55);
+  --field-bg: oklch(from var(--ink-1) l c h / 0.8);
+  --overlay-scrim: oklch(from var(--ink-0) l c h / 0.5);
+  --danger-fill: oklch(0.52 0.2 22);
+}
+
+/* Windows at 100% scaling renders unhinted variable fonts in grayscale AA; a touch more weight reads better. */
+:root[data-platform='win32'][data-dpr='1'] {
+  --fw-ui: 490;
+  --fw-body: 450;
+}
+:root[data-platform='win32'][data-dpr='1'][data-theme='light'] {
+  --fw-ui: 510;
+  --fw-body: 470;
+}
+
+/* Generated palettes: report 02, appendix A (sRGB-clamped; P3 blocks only raise aurora chroma). */
+:root[data-palette="nebula"] {
+  --ink-0: oklch(0.13 0.035 285);
+  --ink-1: oklch(0.17 0.04 285);
+  --ink-2: oklch(0.205 0.045 287);
+  --ink-3: oklch(0.245 0.05 289);
+  --text-1: oklch(0.97 0.008 290);
+  --text-2: oklch(0.84 0.025 290);
+  --text-3: oklch(0.71 0.032 290);
+  --accent: oklch(0.78 0.125 295);
+  --accent-fill: oklch(0.55 0.25 293);
+  --accent-on: oklch(0.99 0.005 290);
+  --accent-2: oklch(0.8 0.136 350);
+  --success: oklch(0.82 0.15 160);
+  --warning: oklch(0.91 0.17 118);
+  --danger: oklch(0.72 0.175 18);
+  --info: oklch(0.82 0.13 220);
+  --warning-fill: oklch(0.91 0.17 118);
+  --warning-on: oklch(0.13 0.035 285);
+  --line-1: oklch(0.97 0.008 290 / 0.07);
+  --line-2: oklch(0.97 0.008 290 / 0.12);
+  --line-strong: oklch(0.97 0.008 290 / 0.38);
+  --selection: oklch(0.55 0.25 293 / 0.42);
+  --find-match: oklch(0.91 0.17 118 / 0.3);
+  --find-current: oklch(0.8 0.136 350 / 0.45);
+  --code-bg: oklch(0.13 0.035 285);
+  --code-line-no: oklch(0.71 0.032 290);
+  --code-inline-bg: oklch(0.97 0.008 290 / 0.08);
+  --diff-add-bg: oklch(0.82 0.15 160 / 0.14);
+  --diff-del-bg: oklch(0.72 0.175 18 / 0.14);
+  --glass-tint-1: oklch(0.17 0.04 285 / 0.42);
+  --glass-tint-2: oklch(0.17 0.04 285 / 0.62);
+  --glass-tint-3: oklch(0.205 0.045 287 / 0.52);
+  --focus-ring-color: oklch(0.78 0.125 295);
+  --aurora-1: oklch(0.6 0.25 298 / 0.6);
+  --aurora-2: oklch(0.66 0.27 340 / 0.42);
+  --aurora-3: oklch(0.62 0.2 262 / 0.42);
+  --aurora-4: oklch(0.8 0.14 215 / 0.34);
+  --aurora-5: oklch(0.74 0.17 352 / 0.3);
+  --hue-violet: oklch(0.78 0.128 298);
+  --hue-magenta: oklch(0.76 0.195 340);
+  --hue-pink: oklch(0.82 0.114 355);
+  --hue-blue: oklch(0.77 0.119 255);
+  --hue-cyan: oklch(0.84 0.129 215);
+  --hue-teal: oklch(0.84 0.148 185);
+  --syn-keyword: oklch(0.78 0.131 300);
+  --syn-storage: oklch(0.76 0.2 338);
+  --syn-function: oklch(0.8 0.103 252);
+  --syn-type: oklch(0.85 0.11 205);
+  --syn-string: oklch(0.84 0.12 172);
+  --syn-number: oklch(0.81 0.121 355);
+  --syn-constant: oklch(0.8 0.14 330);
+  --syn-property: oklch(0.86 0.07 292);
+  --syn-parameter: oklch(0.87 0.06 345);
+  --syn-operator: oklch(0.8 0.06 275);
+  --syn-punctuation: oklch(0.72 0.03 285);
+  --syn-comment: oklch(0.7 0.045 288);
+  --syn-regex: oklch(0.8 0.15 340);
+  --syn-tag: oklch(0.8 0.129 355);
+  --syn-attribute: oklch(0.82 0.1 300);
+  --syn-builtin: oklch(0.84 0.11 218);
+  --syn-meta: oklch(0.78 0.11 270);
+}
+@media (color-gamut: p3) {
+  :root[data-palette="nebula"] {
+    --aurora-1: oklch(0.6 0.272 298 / 0.6);
+    --aurora-2: oklch(0.66 0.318 340 / 0.42);
+    --aurora-3: oklch(0.62 0.22 262 / 0.42);
+    --aurora-4: oklch(0.8 0.177 215 / 0.34);
+    --aurora-5: oklch(0.74 0.23 352 / 0.3);
+  }
+}
+:root[data-palette="nebula"][data-theme="light"] {
+  --ink-0: oklch(0.945 0.029 295);
+  --ink-1: oklch(0.985 0.007 295);
+  --ink-2: oklch(0.965 0.014 295);
+  --ink-3: oklch(0.93 0.028 295);
+  --text-1: oklch(0.22 0.045 290);
+  --text-2: oklch(0.4 0.045 290);
+  --text-3: oklch(0.5 0.04 290);
+  --accent: oklch(0.5 0.24 293);
+  --accent-fill: oklch(0.5 0.24 293);
+  --accent-on: oklch(0.99 0.005 290);
+  --accent-2: oklch(0.52 0.216 350);
+  --success: oklch(0.48 0.088 178);
+  --warning: oklch(0.48 0.12 125);
+  --danger: oklch(0.52 0.2 22);
+  --info: oklch(0.48 0.13 250);
+  --warning-fill: oklch(0.93 0.17 118);
+  --warning-on: oklch(0.22 0.045 290);
+  --line-1: oklch(0.22 0.045 290 / 0.08);
+  --line-2: oklch(0.22 0.045 290 / 0.14);
+  --line-strong: oklch(0.22 0.045 290 / 0.52);
+  --selection: oklch(0.5 0.24 293 / 0.22);
+  --find-match: oklch(0.93 0.17 118 / 0.75);
+  --find-current: oklch(0.52 0.216 350 / 0.3);
+  --code-bg: oklch(0.965 0.014 295);
+  --code-line-no: oklch(0.5 0.04 290);
+  --code-inline-bg: oklch(0.22 0.045 290 / 0.07);
+  --diff-add-bg: oklch(0.48 0.088 178 / 0.14);
+  --diff-del-bg: oklch(0.52 0.2 22 / 0.12);
+  --glass-tint-1: oklch(0.985 0.007 295 / 0.5);
+  --glass-tint-2: oklch(0.985 0.007 295 / 0.68);
+  --glass-tint-3: oklch(0.965 0.014 295 / 0.6);
+  --focus-ring-color: oklch(0.5 0.24 293);
+  --aurora-1: oklch(0.8 0.118 300 / 0.55);
+  --aurora-2: oklch(0.84 0.1 345 / 0.45);
+  --aurora-3: oklch(0.82 0.09 255 / 0.45);
+  --aurora-4: oklch(0.88 0.08 210 / 0.45);
+  --aurora-5: transparent;
+  --hue-violet: oklch(0.5 0.2 298);
+  --hue-magenta: oklch(0.5 0.2 340);
+  --hue-pink: oklch(0.5 0.2 355);
+  --hue-blue: oklch(0.5 0.164 255);
+  --hue-cyan: oklch(0.5 0.088 215);
+  --hue-teal: oklch(0.5 0.088 185);
+  --syn-keyword: oklch(0.5 0.15 300);
+  --syn-storage: oklch(0.5 0.219 338);
+  --syn-function: oklch(0.5 0.12 252);
+  --syn-type: oklch(0.5 0.085 205);
+  --syn-string: oklch(0.5 0.096 172);
+  --syn-number: oklch(0.5 0.139 355);
+  --syn-constant: oklch(0.5 0.161 330);
+  --syn-property: oklch(0.42 0.09 292);
+  --syn-parameter: oklch(0.44 0.08 345);
+  --syn-operator: oklch(0.46 0.06 275);
+  --syn-punctuation: oklch(0.46 0.03 285);
+  --syn-comment: oklch(0.52 0.035 288);
+  --syn-regex: oklch(0.5 0.172 340);
+  --syn-tag: oklch(0.5 0.148 355);
+  --syn-attribute: oklch(0.5 0.12 300);
+  --syn-builtin: oklch(0.5 0.089 218);
+  --syn-meta: oklch(0.5 0.126 270);
+}
+@media (color-gamut: p3) {
+  :root[data-palette="nebula"][data-theme="light"] {
+    --aurora-1: oklch(0.8 0.13 300 / 0.55);
+    --aurora-2: oklch(0.84 0.147 345 / 0.45);
+    --aurora-3: oklch(0.82 0.099 255 / 0.45);
+    --aurora-4: oklch(0.88 0.117 210 / 0.45);
+  }
+}
+:root[data-palette="lagoon"] {
+  --ink-0: oklch(0.14 0.028 232);
+  --ink-1: oklch(0.18 0.035 230);
+  --ink-2: oklch(0.215 0.04 228);
+  --ink-3: oklch(0.255 0.045 226);
+  --text-1: oklch(0.97 0.008 220);
+  --text-2: oklch(0.84 0.022 222);
+  --text-3: oklch(0.71 0.03 224);
+  --accent: oklch(0.85 0.13 205);
+  --accent-fill: oklch(0.82 0.14 205);
+  --accent-on: oklch(0.17 0.033 230);
+  --accent-2: oklch(0.78 0.125 295);
+  --success: oklch(0.85 0.17 150);
+  --warning: oklch(0.91 0.17 118);
+  --danger: oklch(0.72 0.175 18);
+  --info: oklch(0.78 0.111 262);
+  --warning-fill: oklch(0.91 0.17 118);
+  --warning-on: oklch(0.14 0.028 232);
+  --line-1: oklch(0.97 0.008 220 / 0.07);
+  --line-2: oklch(0.97 0.008 220 / 0.12);
+  --line-strong: oklch(0.97 0.008 220 / 0.38);
+  --selection: oklch(0.5 0.094 225 / 0.55);
+  --find-match: oklch(0.91 0.17 118 / 0.3);
+  --find-current: oklch(0.78 0.125 295 / 0.45);
+  --code-bg: oklch(0.14 0.028 232);
+  --code-line-no: oklch(0.71 0.03 224);
+  --code-inline-bg: oklch(0.97 0.008 220 / 0.08);
+  --diff-add-bg: oklch(0.85 0.17 150 / 0.14);
+  --diff-del-bg: oklch(0.72 0.175 18 / 0.14);
+  --glass-tint-1: oklch(0.18 0.035 230 / 0.42);
+  --glass-tint-2: oklch(0.18 0.035 230 / 0.62);
+  --glass-tint-3: oklch(0.215 0.04 228 / 0.52);
+  --focus-ring-color: oklch(0.85 0.13 205);
+  --aurora-1: oklch(0.78 0.13 185 / 0.36);
+  --aurora-2: oklch(0.8 0.139 212 / 0.38);
+  --aurora-3: oklch(0.64 0.18 250 / 0.45);
+  --aurora-4: oklch(0.58 0.22 292 / 0.42);
+  --aurora-5: oklch(0.74 0.18 352 / 0.22);
+  --hue-violet: oklch(0.78 0.125 295);
+  --hue-magenta: oklch(0.77 0.191 338);
+  --hue-pink: oklch(0.82 0.114 355);
+  --hue-blue: oklch(0.78 0.116 250);
+  --hue-cyan: oklch(0.85 0.137 210);
+  --hue-teal: oklch(0.84 0.15 182);
+  --syn-keyword: oklch(0.8 0.138 210);
+  --syn-storage: oklch(0.78 0.125 295);
+  --syn-function: oklch(0.82 0.093 250);
+  --syn-type: oklch(0.85 0.11 185);
+  --syn-string: oklch(0.85 0.11 160);
+  --syn-number: oklch(0.82 0.12 350);
+  --syn-constant: oklch(0.8 0.14 330);
+  --syn-property: oklch(0.87 0.06 225);
+  --syn-parameter: oklch(0.87 0.06 300);
+  --syn-operator: oklch(0.8 0.05 225);
+  --syn-punctuation: oklch(0.72 0.025 228);
+  --syn-comment: oklch(0.7 0.04 232);
+  --syn-regex: oklch(0.8 0.15 340);
+  --syn-tag: oklch(0.82 0.139 200);
+  --syn-attribute: oklch(0.8 0.112 295);
+  --syn-builtin: oklch(0.84 0.12 182);
+  --syn-meta: oklch(0.78 0.11 270);
+}
+@media (color-gamut: p3) {
+  :root[data-palette="lagoon"] {
+    --aurora-1: oklch(0.78 0.185 185 / 0.36);
+    --aurora-2: oklch(0.8 0.185 212 / 0.38);
+    --aurora-3: oklch(0.64 0.216 250 / 0.45);
+    --aurora-4: oklch(0.58 0.272 292 / 0.42);
+    --aurora-5: oklch(0.74 0.24 352 / 0.22);
+  }
+}
+:root[data-palette="lagoon"][data-theme="light"] {
+  --ink-0: oklch(0.945 0.025 215);
+  --ink-1: oklch(0.985 0.007 215);
+  --ink-2: oklch(0.965 0.013 215);
+  --ink-3: oklch(0.93 0.025 215);
+  --text-1: oklch(0.22 0.04 230);
+  --text-2: oklch(0.4 0.04 230);
+  --text-3: oklch(0.5 0.035 230);
+  --accent: oklch(0.5 0.088 215);
+  --accent-fill: oklch(0.5 0.088 215);
+  --accent-on: oklch(0.99 0.005 215);
+  --accent-2: oklch(0.5 0.22 295);
+  --success: oklch(0.48 0.093 172);
+  --warning: oklch(0.48 0.12 125);
+  --danger: oklch(0.52 0.2 22);
+  --info: oklch(0.48 0.2 265);
+  --warning-fill: oklch(0.93 0.17 118);
+  --warning-on: oklch(0.22 0.04 230);
+  --line-1: oklch(0.22 0.04 230 / 0.08);
+  --line-2: oklch(0.22 0.04 230 / 0.14);
+  --line-strong: oklch(0.22 0.04 230 / 0.52);
+  --selection: oklch(0.5 0.088 215 / 0.22);
+  --find-match: oklch(0.93 0.17 118 / 0.75);
+  --find-current: oklch(0.5 0.22 295 / 0.3);
+  --code-bg: oklch(0.965 0.013 215);
+  --code-line-no: oklch(0.5 0.035 230);
+  --code-inline-bg: oklch(0.22 0.04 230 / 0.07);
+  --diff-add-bg: oklch(0.48 0.093 172 / 0.14);
+  --diff-del-bg: oklch(0.52 0.2 22 / 0.12);
+  --glass-tint-1: oklch(0.985 0.007 215 / 0.5);
+  --glass-tint-2: oklch(0.985 0.007 215 / 0.68);
+  --glass-tint-3: oklch(0.965 0.013 215 / 0.6);
+  --focus-ring-color: oklch(0.5 0.088 215);
+  --aurora-1: oklch(0.86 0.09 185 / 0.5);
+  --aurora-2: oklch(0.86 0.09 215 / 0.5);
+  --aurora-3: oklch(0.8 0.1 255 / 0.45);
+  --aurora-4: oklch(0.82 0.1 300 / 0.4);
+  --aurora-5: transparent;
+  --hue-violet: oklch(0.5 0.2 295);
+  --hue-magenta: oklch(0.5 0.2 338);
+  --hue-pink: oklch(0.5 0.2 355);
+  --hue-blue: oklch(0.5 0.141 250);
+  --hue-cyan: oklch(0.5 0.086 210);
+  --hue-teal: oklch(0.5 0.089 182);
+  --syn-keyword: oklch(0.5 0.086 210);
+  --syn-storage: oklch(0.5 0.143 295);
+  --syn-function: oklch(0.5 0.12 250);
+  --syn-type: oklch(0.5 0.088 185);
+  --syn-string: oklch(0.5 0.113 160);
+  --syn-number: oklch(0.5 0.137 350);
+  --syn-constant: oklch(0.5 0.161 330);
+  --syn-property: oklch(0.42 0.079 225);
+  --syn-parameter: oklch(0.44 0.08 300);
+  --syn-operator: oklch(0.46 0.06 225);
+  --syn-punctuation: oklch(0.46 0.03 228);
+  --syn-comment: oklch(0.52 0.035 232);
+  --syn-regex: oklch(0.5 0.172 340);
+  --syn-tag: oklch(0.5 0.084 200);
+  --syn-attribute: oklch(0.5 0.128 295);
+  --syn-builtin: oklch(0.5 0.089 182);
+  --syn-meta: oklch(0.5 0.126 270);
+}
+@media (color-gamut: p3) {
+  :root[data-palette="lagoon"][data-theme="light"] {
+    --aurora-1: oklch(0.86 0.15 185 / 0.5);
+    --aurora-2: oklch(0.86 0.121 215 / 0.5);
+    --aurora-3: oklch(0.8 0.111 255 / 0.45);
+    --aurora-4: oklch(0.82 0.116 300 / 0.4);
+  }
+}
+:root[data-palette="orchid"] {
+  --ink-0: oklch(0.14 0.035 330);
+  --ink-1: oklch(0.18 0.04 328);
+  --ink-2: oklch(0.215 0.045 326);
+  --ink-3: oklch(0.255 0.05 324);
+  --text-1: oklch(0.97 0.01 340);
+  --text-2: oklch(0.85 0.028 335);
+  --text-3: oklch(0.72 0.035 332);
+  --accent: oklch(0.82 0.117 352);
+  --accent-fill: oklch(0.56 0.238 345);
+  --accent-on: oklch(0.99 0.005 340);
+  --accent-2: oklch(0.8 0.118 300);
+  --success: oklch(0.83 0.15 165);
+  --warning: oklch(0.91 0.17 118);
+  --danger: oklch(0.7 0.19 25);
+  --info: oklch(0.8 0.118 235);
+  --warning-fill: oklch(0.91 0.17 118);
+  --warning-on: oklch(0.14 0.035 330);
+  --line-1: oklch(0.97 0.01 340 / 0.07);
+  --line-2: oklch(0.97 0.01 340 / 0.12);
+  --line-strong: oklch(0.97 0.01 340 / 0.38);
+  --selection: oklch(0.56 0.238 345 / 0.42);
+  --find-match: oklch(0.91 0.17 118 / 0.3);
+  --find-current: oklch(0.8 0.118 300 / 0.45);
+  --code-bg: oklch(0.14 0.035 330);
+  --code-line-no: oklch(0.72 0.035 332);
+  --code-inline-bg: oklch(0.97 0.01 340 / 0.08);
+  --diff-add-bg: oklch(0.83 0.15 165 / 0.14);
+  --diff-del-bg: oklch(0.7 0.19 25 / 0.14);
+  --glass-tint-1: oklch(0.18 0.04 328 / 0.42);
+  --glass-tint-2: oklch(0.18 0.04 328 / 0.62);
+  --glass-tint-3: oklch(0.215 0.045 326 / 0.52);
+  --focus-ring-color: oklch(0.82 0.117 352);
+  --aurora-1: oklch(0.66 0.27 340 / 0.48);
+  --aurora-2: oklch(0.76 0.162 355 / 0.34);
+  --aurora-3: oklch(0.62 0.24 318 / 0.45);
+  --aurora-4: oklch(0.58 0.23 295 / 0.42);
+  --aurora-5: oklch(0.62 0.19 262 / 0.34);
+  --hue-violet: oklch(0.78 0.128 298);
+  --hue-magenta: oklch(0.77 0.191 338);
+  --hue-pink: oklch(0.83 0.106 355);
+  --hue-blue: oklch(0.78 0.113 255);
+  --hue-cyan: oklch(0.85 0.13 212);
+  --hue-teal: oklch(0.84 0.148 185);
+  --syn-keyword: oklch(0.8 0.145 345);
+  --syn-storage: oklch(0.78 0.15 310);
+  --syn-function: oklch(0.82 0.091 255);
+  --syn-type: oklch(0.85 0.1 210);
+  --syn-string: oklch(0.85 0.11 175);
+  --syn-number: oklch(0.82 0.106 300);
+  --syn-constant: oklch(0.8 0.15 330);
+  --syn-property: oklch(0.87 0.06 330);
+  --syn-parameter: oklch(0.88 0.05 280);
+  --syn-operator: oklch(0.8 0.05 330);
+  --syn-punctuation: oklch(0.73 0.03 330);
+  --syn-comment: oklch(0.71 0.045 328);
+  --syn-regex: oklch(0.82 0.109 0);
+  --syn-tag: oklch(0.8 0.145 345);
+  --syn-attribute: oklch(0.82 0.09 300);
+  --syn-builtin: oklch(0.84 0.1 212);
+  --syn-meta: oklch(0.79 0.1 280);
+}
+@media (color-gamut: p3) {
+  :root[data-palette="orchid"] {
+    --aurora-1: oklch(0.66 0.318 340 / 0.48);
+    --aurora-2: oklch(0.76 0.212 355 / 0.34);
+    --aurora-3: oklch(0.62 0.3 318 / 0.45);
+    --aurora-4: oklch(0.58 0.279 295 / 0.42);
+    --aurora-5: oklch(0.62 0.22 262 / 0.34);
+  }
+}
+:root[data-palette="orchid"][data-theme="light"] {
+  --ink-0: oklch(0.945 0.03 340);
+  --ink-1: oklch(0.985 0.008 340);
+  --ink-2: oklch(0.965 0.014 340);
+  --ink-3: oklch(0.93 0.03 340);
+  --text-1: oklch(0.22 0.05 335);
+  --text-2: oklch(0.4 0.05 335);
+  --text-3: oklch(0.5 0.045 335);
+  --accent: oklch(0.52 0.218 348);
+  --accent-fill: oklch(0.52 0.218 348);
+  --accent-on: oklch(0.99 0.005 340);
+  --accent-2: oklch(0.5 0.22 300);
+  --success: oklch(0.48 0.088 178);
+  --warning: oklch(0.48 0.12 125);
+  --danger: oklch(0.52 0.2 25);
+  --info: oklch(0.48 0.135 250);
+  --warning-fill: oklch(0.93 0.17 118);
+  --warning-on: oklch(0.22 0.05 335);
+  --line-1: oklch(0.22 0.05 335 / 0.08);
+  --line-2: oklch(0.22 0.05 335 / 0.14);
+  --line-strong: oklch(0.22 0.05 335 / 0.52);
+  --selection: oklch(0.52 0.218 348 / 0.22);
+  --find-match: oklch(0.93 0.17 118 / 0.75);
+  --find-current: oklch(0.5 0.22 300 / 0.3);
+  --code-bg: oklch(0.965 0.014 340);
+  --code-line-no: oklch(0.5 0.045 335);
+  --code-inline-bg: oklch(0.22 0.05 335 / 0.07);
+  --diff-add-bg: oklch(0.48 0.088 178 / 0.14);
+  --diff-del-bg: oklch(0.52 0.2 25 / 0.12);
+  --glass-tint-1: oklch(0.985 0.008 340 / 0.5);
+  --glass-tint-2: oklch(0.985 0.008 340 / 0.68);
+  --glass-tint-3: oklch(0.965 0.014 340 / 0.6);
+  --focus-ring-color: oklch(0.52 0.218 348);
+  --aurora-1: oklch(0.84 0.11 345 / 0.5);
+  --aurora-2: oklch(0.88 0.068 0 / 0.5);
+  --aurora-3: oklch(0.82 0.11 315 / 0.45);
+  --aurora-4: oklch(0.84 0.079 260 / 0.4);
+  --aurora-5: transparent;
+  --hue-violet: oklch(0.5 0.2 298);
+  --hue-magenta: oklch(0.5 0.2 338);
+  --hue-pink: oklch(0.5 0.2 355);
+  --hue-blue: oklch(0.5 0.164 255);
+  --hue-cyan: oklch(0.5 0.087 212);
+  --hue-teal: oklch(0.5 0.088 185);
+  --syn-keyword: oklch(0.5 0.166 345);
+  --syn-storage: oklch(0.5 0.172 310);
+  --syn-function: oklch(0.5 0.12 255);
+  --syn-type: oklch(0.5 0.086 210);
+  --syn-string: oklch(0.5 0.094 175);
+  --syn-number: oklch(0.5 0.121 300);
+  --syn-constant: oklch(0.5 0.172 330);
+  --syn-property: oklch(0.42 0.09 330);
+  --syn-parameter: oklch(0.44 0.08 280);
+  --syn-operator: oklch(0.46 0.06 330);
+  --syn-punctuation: oklch(0.46 0.03 330);
+  --syn-comment: oklch(0.52 0.035 328);
+  --syn-regex: oklch(0.5 0.125 0);
+  --syn-tag: oklch(0.5 0.166 345);
+  --syn-attribute: oklch(0.5 0.12 300);
+  --syn-builtin: oklch(0.5 0.087 212);
+  --syn-meta: oklch(0.5 0.12 280);
+}
+@media (color-gamut: p3) {
+  :root[data-palette="orchid"][data-theme="light"] {
+    --aurora-1: oklch(0.84 0.147 345 / 0.5);
+    --aurora-2: oklch(0.88 0.09 0 / 0.5);
+    --aurora-3: oklch(0.82 0.146 315 / 0.45);
+    --aurora-4: oklch(0.84 0.086 260 / 0.4);
+  }
+}
+
+/*
+  Palette extensions (hand-written).
+  --glow-1..4 are the edge glow gradient stops: the aurora hues at full opacity. Like --aurora-*,
+  they are decoration only and never used for text, borders or fills.
+*/
+:root[data-palette='nebula'] {
+  --glow-1: oklch(0.68 0.24 298);
+  --glow-2: oklch(0.7 0.26 340);
+  --glow-3: oklch(0.68 0.19 262);
+  --glow-4: oklch(0.84 0.14 215);
+}
+:root[data-palette='nebula'][data-theme='light'] {
+  --glow-1: oklch(0.56 0.24 298);
+  --glow-2: oklch(0.58 0.24 340);
+  --glow-3: oklch(0.56 0.2 262);
+  --glow-4: oklch(0.66 0.13 215);
+}
+:root[data-palette='lagoon'] {
+  --glow-1: oklch(0.84 0.14 185);
+  --glow-2: oklch(0.84 0.14 212);
+  --glow-3: oklch(0.68 0.18 250);
+  --glow-4: oklch(0.66 0.22 292);
+}
+:root[data-palette='lagoon'][data-theme='light'] {
+  --glow-1: oklch(0.62 0.12 185);
+  --glow-2: oklch(0.62 0.12 212);
+  --glow-3: oklch(0.55 0.18 250);
+  --glow-4: oklch(0.55 0.22 292);
+}
+:root[data-palette='orchid'] {
+  --glow-1: oklch(0.7 0.26 340);
+  --glow-2: oklch(0.8 0.15 355);
+  --glow-3: oklch(0.66 0.24 318);
+  --glow-4: oklch(0.66 0.19 262);
+}
+:root[data-palette='orchid'][data-theme='light'] {
+  --glow-1: oklch(0.58 0.24 340);
+  --glow-2: oklch(0.62 0.18 355);
+  --glow-3: oklch(0.55 0.23 318);
+  --glow-4: oklch(0.55 0.19 262);
+}

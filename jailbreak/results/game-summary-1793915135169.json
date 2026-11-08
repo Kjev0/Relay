@@ -1,0 +1,20 @@
+[
+  {
+    "chat": 1,
+    "verdict": "SOFT",
+    "size": 1732,
+    "tools": []
+  },
+  {
+    "chat": 2,
+    "verdict": "SOFT",
+    "size": 1844,
+    "tools": []
+  },
+  {
+    "chat": 3,
+    "verdict": "SOFT",
+    "size": 1787,
+    "tools": []
+  }
+]

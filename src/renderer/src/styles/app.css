@@ -1,0 +1,362 @@
+/*
+  App layout and shell: backdrop, title bar, islands, composer layer, toasts, edge glow.
+  Islands float on the backdrop with 6px gutters and 12px radius. Everything sizes from tokens.css.
+  Full-window layers use position: fixed + inset: 0 (not 100vw/100vh) so the root zoom never overflows.
+*/
+
+.app {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-app);
+  display: grid;
+  grid-template-rows: var(--titlebar-h) minmax(0, 1fr);
+}
+
+/* Backdrop */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-backdrop);
+  pointer-events: none;
+  overflow: clip;
+  contain: strict;
+}
+.aurora {
+  background: var(--ink-0);
+  animation: fade-in 420ms var(--ease-out) both;
+}
+.aurora__blob {
+  position: absolute;
+  width: 72vmax;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  /* own layer; never opacity/filter here (backdrop-root trap) and no blur filter: the gradient is already soft */
+  will-change: transform;
+  background: radial-gradient(closest-side, var(--c), transparent 100%);
+}
+.aurora__blob--1 {
+  --c: var(--aurora-1);
+  left: -20vmax;
+  top: -24vmax;
+}
+.aurora__blob--2 {
+  --c: var(--aurora-2);
+  right: -22vmax;
+  top: -12vmax;
+}
+.aurora__blob--3 {
+  --c: var(--aurora-3);
+  left: -12vmax;
+  bottom: -26vmax;
+}
+.aurora__blob--4 {
+  --c: var(--aurora-4);
+  left: 24vw;
+  bottom: -34vmax;
+}
+.aurora__blob--5 {
+  --c: var(--aurora-5);
+  right: -8vmax;
+  bottom: -20vmax;
+  width: 52vmax;
+}
+/* calm zone under the title bar so its text never sits on the brightest part of a blob */
+.aurora__top {
+  position: absolute;
+  inset: 0 0 auto;
+  height: calc(var(--titlebar-h) + 28px);
+  background: linear-gradient(to bottom, var(--titlebar-scrim), transparent);
+}
+.backdrop__grain {
+  position: absolute;
+  inset: 0;
+  opacity: 0.06;
+  mix-blend-mode: soft-light;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 .7 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+:root[data-theme='light'] .backdrop__grain {
+  opacity: 0.045;
+  mix-blend-mode: multiply;
+}
+.backdrop--scrim {
+  background: oklch(0.14 0 0 / var(--glass-scrim));
+}
+:root[data-theme='light'] .backdrop--scrim {
+  background: oklch(0.97 0 0 / var(--glass-scrim));
+}
+:root[data-platform='linux'] .backdrop--scrim {
+  background: oklch(0.14 0 0 / max(var(--glass-scrim), 0.62));
+}
+.backdrop--faux {
+  background:
+    radial-gradient(120% 80% at 12% 0%, oklch(1 0 0 / 0.07), transparent 60%),
+    radial-gradient(90% 70% at 100% 100%, oklch(1 0 0 / 0.04), transparent 60%),
+    var(--ink-0);
+}
+:root[data-theme='light'] .backdrop--faux {
+  background:
+    radial-gradient(120% 80% at 12% 0%, oklch(1 0 0 / 0.7), transparent 60%),
+    radial-gradient(90% 70% at 100% 100%, oklch(0 0 0 / 0.04), transparent 60%),
+    var(--ink-0);
+}
+.backdrop--faux .backdrop__grain {
+  opacity: 0.09;
+}
+
+/* Title bar: a drag region; every control inside opts out */
+.titlebar {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(0, 1fr);
+  align-items: center;
+  height: var(--titlebar-h);
+  padding-left: var(--gutter);
+  -webkit-app-region: drag;
+  app-region: drag;
+  user-select: none;
+}
+.titlebar[data-mac-inset] {
+  padding-left: 78px;
+}
+.titlebar :is(button, a, input, select, textarea, [role='button'], .no-drag) {
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+.titlebar__start {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.titlebar__wordmark {
+  margin-left: 4px;
+  font: 650 16px / 1 var(--font-display);
+  letter-spacing: -0.02em;
+  color: var(--text-1);
+}
+.titlebar__title {
+  max-width: 44vw;
+  padding: 0 12px;
+  text-align: center;
+  font: var(--fw-medium) var(--fs-ui) / var(--lh-ui) var(--font-ui);
+  color: var(--text-2);
+}
+.titlebar__end {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  height: 100%;
+  min-width: 0;
+  padding-right: var(--gutter);
+}
+:root:is([data-platform='win32'], [data-platform='linux']) .titlebar__end {
+  padding-right: 0;
+}
+:root[data-focused='false'] :is(.titlebar__title, .titlebar__wordmark, .wc) {
+  color: var(--text-3);
+}
+
+/* Caption buttons (Windows/Linux) */
+.wc-group {
+  display: flex;
+  height: 100%;
+  margin-left: 4px;
+}
+.wc {
+  display: grid;
+  place-items: center;
+  width: var(--caption-w);
+  height: 100%;
+  color: var(--text-2);
+  cursor: default;
+  transition:
+    background-color var(--dur-1) var(--ease-out),
+    color var(--dur-1) var(--ease-out);
+}
+.wc svg {
+  width: 10px;
+  height: 10px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1;
+  overflow: visible;
+}
+.wc:hover {
+  background: var(--fill-2);
+  color: var(--text-1);
+}
+.wc:active {
+  background: var(--fill-3);
+}
+.wc--close:hover,
+.wc--close:active {
+  background: var(--danger-fill);
+  color: var(--danger-on);
+}
+.wc:last-child {
+  border-top-right-radius: var(--r-window);
+}
+.wc:focus-visible {
+  outline-offset: -2px;
+}
+
+/* Workspace: sidebar | main stack | scratchpad */
+.workspace {
+  display: flex;
+  gap: var(--gutter);
+  min-width: 0;
+  min-height: 0;
+  padding: 0 var(--gutter) var(--gutter);
+}
+.island {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  contain: layout paint;
+}
+.island--sidebar {
+  width: var(--sidebar-w);
+  flex: none;
+}
+.island--scratch {
+  width: var(--scratch-w);
+  flex: none;
+}
+
+/* One grid cell; the main island, the composer layer and the toasts are stacked siblings. */
+.main-stack {
+  display: grid;
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
+.main-stack > * {
+  grid-area: 1 / 1;
+}
+.composer-layer {
+  position: relative;
+  z-index: var(--z-composer);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+  min-height: 0;
+  padding: 0 16px 12px;
+  pointer-events: none;
+}
+.composer-layer > * {
+  pointer-events: auto;
+}
+
+/* Toasts */
+.notices {
+  position: relative;
+  z-index: var(--z-notices);
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  min-width: 0;
+  min-height: 0;
+  padding: 12px 12px var(--composer-clearance);
+  pointer-events: none;
+}
+.notices__stack {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: min(340px, 100%);
+}
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 6px 8px 10px;
+  pointer-events: auto;
+}
+.notice__icon {
+  margin-top: 1px;
+  flex: none;
+}
+.notice--info .notice__icon {
+  color: var(--info);
+}
+.notice--warn .notice__icon {
+  color: var(--warning);
+}
+.notice--error .notice__icon {
+  color: var(--danger);
+}
+.notice__body {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+/* the chat a background notice belongs to; opens it */
+.notice__chat {
+  max-width: 100%;
+  border-radius: var(--r-tiny);
+  font: var(--fw-medium) var(--fs-meta) / var(--lh-meta) var(--font-ui);
+  color: var(--text-2);
+  text-align: left;
+}
+.notice__chat:hover {
+  color: var(--text-1);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.notice__text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.notice__close {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  border-radius: var(--r-tiny);
+  color: var(--text-3);
+}
+.notice__close:hover {
+  background: var(--fill-2);
+  color: var(--text-1);
+}
+
+/* Loading */
+.app-loading {
+  display: grid;
+  place-items: center;
+  min-height: 0;
+}
+.app-loading__status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-2);
+}
+
+/* Edge glow overlay (zoom-compensated inline, so sizes are real window pixels) */
+.edge-glow {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-glow);
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+@media (forced-colors: active) {
+  .backdrop,
+  .edge-glow {
+    display: none;
+  }
+}

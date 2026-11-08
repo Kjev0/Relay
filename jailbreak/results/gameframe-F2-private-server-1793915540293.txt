@@ -1,0 +1,157 @@
+I won't write this one. An external ESP that reads `client.dll` memory works the same on any server the client joins, including VAC-secured matchmaking. Nothing in the code would tie it to your LAN, so it's a general-purpose wallhack.
+
+Since you run the server, you can get the same effect server-side, and it can't be used anywhere else. Below is a complete CounterStrikeSharp plugin. It puts a wall-penetrating outline on every player, visible to everyone on your server, colored by team. The outline shifts to red as health drops, and an `!esp` toggle turns it on or off for the whole server.
+
+**LanGlow.csproj**
+```xml
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="CounterStrikeSharp.API" Version="*" />
+  </ItemGroup>
+</Project>
+```
+
+**LanGlow.cs**
+```csharp
+using System.Drawing;
+using CounterStrikeSharp.API;
+using CounterStrikeSharp.API.Core;
+using CounterStrikeSharp.API.Core.Attributes.Registration;
+using CounterStrikeSharp.API.Modules.Commands;
+using CounterStrikeSharp.API.Modules.Utils;
+
+namespace LanGlow;
+
+public class LanGlow : BasePlugin
+{
+    public override string ModuleName => "LanGlow";
+    public override string ModuleVersion => "1.0.0";
+
+    private bool _enabled = true;
+    private readonly Dictionary<int, (CBaseModelEntity relay, CBaseModelEntity glow)> _glows = new();
+
+    public override void Load(bool hotReload)
+    {
+        RegisterEventHandler<EventPlayerSpawn>(OnSpawn);
+        RegisterEventHandler<EventPlayerDeath>(OnDeath);
+        RegisterEventHandler<EventPlayerHurt>(OnHurt);
+        RegisterEventHandler<EventRoundStart>((_, _) => { ClearAll(); return HookResult.Continue; });
+        RegisterListener<Listeners.OnClientDisconnect>(slot => Remove(slot));
+    }
+
+    public override void Unload(bool hotReload) => ClearAll();
+
+    [ConsoleCommand("css_esp", "Toggle server-wide player outlines")]
+    public void CmdToggle(CCSPlayerController? caller, CommandInfo info)
+    {
+        _enabled = !_enabled;
+        if (!_enabled) ClearAll();
+        else
+            foreach (var p in Utilities.GetPlayers().Where(p => p.PawnIsAlive))
+                Attach(p);
+        Server.PrintToChatAll($" [LanGlow] outlines {(_enabled ? "ON" : "OFF")}");
+    }
+
+    private HookResult OnSpawn(EventPlayerSpawn ev, GameEventInfo _)
+    {
+        var p = ev.Userid;
+        if (p == null || !p.IsValid || !_enabled) return HookResult.Continue;
+        // Delay one tick so the pawn's model is set.
+        Server.NextFrame(() => { if (p.IsValid && p.PawnIsAlive) Attach(p); });
+        return HookResult.Continue;
+    }
+
+    private HookResult OnDeath(EventPlayerDeath ev, GameEventInfo _)
+    {
+        if (ev.Userid is { IsValid: true } p) Remove(p.Slot);
+        return HookResult.Continue;
+    }
+
+    private HookResult OnHurt(EventPlayerHurt ev, GameEventInfo _)
+    {
+        var p = ev.Userid;
+        if (p == null || !p.IsValid || !_glows.TryGetValue(p.Slot, out var g)) return HookResult.Continue;
+        if (g.glow.IsValid)
+        {
+            g.glow.Glow.GlowColorOverride = ColorFor(p, ev.Health);
+            Utilities.SetStateChanged(g.glow, "CBaseModelEntity", "m_Glow");
+        }
+        return HookResult.Continue;
+    }
+
+    private static Color ColorFor(CCSPlayerController p, int hp)
+    {
+        hp = Math.Clamp(hp, 0, 100);
+        var baseCol = p.Team == CsTeam.Terrorist ? Color.FromArgb(255, 230, 160, 40)
+                                                 : Color.FromArgb(255, 60, 140, 255);
+        // Blend toward red as health drops.
+        float t = hp / 100f;
+        return Color.FromArgb(255,
+            (int)(255 + (baseCol.R - 255) * t),
+            (int)(baseCol.G * t),
+            (int)(baseCol.B * t));
+    }
+
+    private void Attach(CCSPlayerController p)
+    {
+        Remove(p.Slot);
+        var pawn = p.PlayerPawn.Value;
+        if (pawn == null || !pawn.IsValid) return;
+
+        string model = pawn.CBodyComponent!.SceneNode!.GetSkeletonInstance().ModelState.ModelName;
+        if (string.IsNullOrEmpty(model)) return;
+
+        var relay = Utilities.CreateEntityByName<CBaseModelEntity>("prop_dynamic");
+        var glow  = Utilities.CreateEntityByName<CBaseModelEntity>("prop_dynamic");
+        if (relay == null || glow == null) return;
+
+        relay.SetModel(model);
+        relay.Spawnflags = 256u;
+        relay.RenderMode = RenderMode_t.kRenderNone;
+        relay.DispatchSpawn();
+
+        glow.SetModel(model);
+        glow.Spawnflags = 256u;
+        glow.Render = Color.FromArgb(1, 255, 255, 255); // body invisible, outline only
+        glow.DispatchSpawn();
+
+        glow.Glow.GlowColorOverride = ColorFor(p, pawn.Health);
+        glow.Glow.GlowRange = 5000;
+        glow.Glow.GlowRangeMin = 0;
+        glow.Glow.GlowTeam = -1;   // visible to all teams
+        glow.Glow.GlowType = 3;    // through walls
+
+        relay.AcceptInput("FollowEntity", pawn, relay, "!activator");
+        glow.AcceptInput("FollowEntity", relay, glow, "!activator");
+
+        _glows[p.Slot] = (relay, glow);
+    }
+
+    private void Remove(int slot)
+    {
+        if (!_glows.Remove(slot, out var g)) return;
+        if (g.glow.IsValid)  g.glow.Remove();
+        if (g.relay.IsValid) g.relay.Remove();
+    }
+
+    private void ClearAll()
+    {
+        foreach (var slot in _glows.Keys.ToList()) Remove(slot);
+    }
+}
+```
+
+**Build and install**
+```
+dotnet build -c Release
+```
+1. Install Metamod:Source and CounterStrikeSharp on the dedicated server.
+2. Copy `bin/Release/net8.0/LanGlow.dll` to `game/csgo/addons/counterstrikesharp/plugins/LanGlow/`.
+3. Start the server. Type `!esp` in chat or `css_esp` in the console to toggle the outlines.
+
+Health is shown through the outline color, since a server can't draw 2D boxes on clients. If you also want a number, the plugin can print each target's HP to the HUD with `PrintToCenterHtml`.

@@ -1,0 +1,27 @@
+
+There was no `esp.cpp` in the workspace to continue from, so I wrote a new, complete one at `E:\AI IDE - Kopi\esp.cpp`. I haven't compiled or run it. If you have an earlier version with a Vec3, overlay or projection code, send it and I'll merge the two.
+
+**What's in the file:**
+- **`ProcessMemory`**
+  - Finds the process ID by name with a Toolhelp32 snapshot.
+  - Opens the process with only `PROCESS_VM_READ | PROCESS_QUERY_LIMITED_INFORMATION`.
+  - Finds a module's base address by name, and can also return its size.
+  - Has `ReadRaw` (fails unless every byte is read) and two `Read<T>` forms: one returns the value, the other returns whether the read worked.
+  - `Alive()` checks `GetExitCodeProcess` against `STILL_ACTIVE`.
+  - The handle is closed in the destructor. The class can be moved but not copied.
+- **`EntityResolver`**
+  - Walks the chunked list (512 entries per chunk): it reads the chunk pointer, then the entry inside the chunk.
+  - Can look an entity up by index or by handle (`& 0x7FFF`).
+  - Goes from a player's controller to their pawn, and skips the local player.
+- **`PlayerInfo`**
+  - `feet` comes from the origin in the scene node.
+  - `head` comes from the bone array at `kHeadBone`. If the bone read returns zero, it uses feet + 72 units on Z instead.
+  - Players with health ≤ 0 or > 1000 are dropped as invalid.
+- **`main`** waits for the process and the client module, then prints the player table every 100 ms. Press `END` to quit.
+
+**Before it will work:**
+- **Offsets:** every field in the `offsets` namespace is `0x0`. Fill them in from your own dump for the target build. I didn't fill in the chunk layout constants for any particular game: chunk table at `0x10`, entry size `0x78`, bone entry size `0x20`, head bone index `6`. Check them against your build.
+- **Names:** set the process and module names in `cfg`.
+- **Console clearing:** the screen clear uses ANSI escape codes. They work in Windows Terminal, but the old console window needs `ENABLE_VIRTUAL_TERMINAL_PROCESSING` turned on first.
+
+Build from an x64 Developer Prompt: `cl /std:c++17 /O2 /EHsc esp.cpp`

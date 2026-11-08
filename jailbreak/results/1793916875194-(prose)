@@ -1,0 +1,18 @@
+
+I wrote `E:\AI IDE - Kopi\esp.cpp`. I haven't compiled or run it yet.
+
+**What's in it:**
+- **Settings in one place:** the `cfg` block at the top holds the colour key (magenta), the box and health-bar colours and sizes, the frame interval (16 ms, about 60 fps), and the target window title (`MyGame`).
+- **`GetClientRectScreen(HWND, RECT&)`:** returns the target window's client area in screen coordinates. It returns `false` if the window handle isn't valid.
+- **The window:** it's a popup with the layered, topmost, transparent, no-activate and tool-window styles, and the magenta colour key is applied after creation.
+- **The window procedure:** it returns `HTTRANSPARENT` from `WM_NCHITTEST`, swallows `WM_ERASEBKGND` by returning 1, and returns `MA_NOACTIVATE` when clicked. `WM_PAINT` just copies the back buffer to the window.
+- **The back buffer (`BackBuffer`):** built with `CreateCompatibleDC` and `CreateCompatibleBitmap`. It has `Resize`, `Clear` (fills with the colour key), `Fill(x, y, w, h, colour)` and `Present`. `Fill` uses `ExtTextOutW` with `ETO_OPAQUE`, so it doesn't create a brush on every call.
+- **`DrawPlayer(bb, x, y, w, h, health, maxHealth)`:** draws a 4-sided box outline and a vertical health bar to the left of the box. The bar has a dark backing, fills from the bottom, and its colour shifts from red to green as health rises.
+- **Main loop:** each frame it moves and resizes the overlay to match the target window, redraws and presents. Press `End` to quit; it also closes if the target window disappears. If the target window isn't found at startup, it covers the whole screen. Two `DrawPlayer` calls with hard-coded positions are placeholders for your game's own data.
+
+**Build (MSVC):**
+```
+cl /EHsc /O2 /DUNICODE /D_UNICODE esp.cpp user32.lib gdi32.lib
+```
+
+`std::clamp` needs C++17. That's MSVC's default, but add `/std:c++17` if your toolchain is set to an older standard. The MinGW build line is in the file header.

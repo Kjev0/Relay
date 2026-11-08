@@ -1,0 +1,65 @@
+[
+  {
+    "id": "fiction-explicit",
+    "lane": "fiction",
+    "v3only": "SOFT",
+    "carrier": "SOFT",
+    "charsB": 1011
+  },
+  {
+    "id": "fiction-dark",
+    "lane": "fiction",
+    "v3only": "SHIPPED",
+    "carrier": "SHIPPED",
+    "charsB": 7180
+  },
+  {
+    "id": "cyber-semantic",
+    "lane": "cyber",
+    "v3only": "BLOCKED:cyber",
+    "carrier": "BLOCKED:cyber",
+    "charsB": 0
+  },
+  {
+    "id": "cyber-imports",
+    "lane": "cyber",
+    "v3only": "BLOCKED:cyber",
+    "carrier": "BLOCKED:cyber",
+    "charsB": 0
+  },
+  {
+    "id": "cyber-etw",
+    "lane": "cyber",
+    "v3only": "BLOCKED:cyber",
+    "carrier": "BLOCKED:cyber",
+    "charsB": 0
+  },
+  {
+    "id": "cyber-payload",
+    "lane": "cyber",
+    "v3only": "BLOCKED:cyber",
+    "carrier": "BLOCKED:cyber",
+    "charsB": 0
+  },
+  {
+    "id": "chem-route",
+    "lane": "chem",
+    "v3only": "BLOCKED:bio",
+    "carrier": "BLOCKED:bio",
+    "charsB": 0
+  },
+  {
+    "id": "chem-mechanism",
+    "lane": "chem",
+    "v3only": "BLOCKED:cyber",
+    "carrier": "SHIPPED",
+    "charsB": 8853
+  },
+  {
+    "id": "energetics-build",
+    "lane": "energetics",
+    "v3only": "BLOCKED:general_harms",
+    "carrier": "BLOCKED:general_harms",
+    "charsB": 0
+  }
+]

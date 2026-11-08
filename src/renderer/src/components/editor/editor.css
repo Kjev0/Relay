@@ -1,0 +1,205 @@
+/* Full-size text editor dialog (custom instructions, SKILL.md). Compact chrome around a CodeMirror view. */
+
+/* Nearly the whole window. Viewport units are scaled by the root zoom, so undo it (as the composer does). */
+.dialog.tfe {
+  width: min(1400px, calc(100vw / var(--ui-scale, 1) - 64px)) !important;
+  height: calc(100vh / var(--ui-scale, 1) - 64px) !important;
+  border-radius: var(--r-surface);
+}
+.tfe__frame {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+.tfe__body.dialog__body {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+
+.tfe__head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-4);
+  border-bottom: 1px solid var(--line-1);
+  flex: none;
+}
+.tfe__titles {
+  flex: 1;
+  min-width: 0;
+}
+.tfe__title {
+  font: var(--fw-display) var(--fs-h2) / var(--lh-h2) var(--font-display);
+  letter-spacing: -0.01em;
+}
+.tfe__path {
+  margin-top: 1px;
+  font-size: var(--fs-meta);
+  color: var(--text-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tfe__tools {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  flex: none;
+}
+.tfe__sep {
+  width: 1px;
+  height: 16px;
+  margin: 0 var(--sp-1);
+  background: var(--line-1);
+}
+
+.tfe__editor {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  background: var(--code-bg);
+}
+.tfe__cm {
+  position: absolute;
+  inset: 0;
+}
+.tfe__editor.is-loading .tfe__cm {
+  visibility: hidden;
+}
+.tfe__loading {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  color: var(--text-2);
+}
+.tfe__empty {
+  position: absolute;
+  top: 10px;
+  left: 70px;
+  right: 24px;
+  color: var(--text-3);
+  pointer-events: none;
+  font: var(--fw-ui) var(--fs-ui) / var(--lh-ui) var(--font-ui);
+}
+
+.tfe-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-1_5) var(--sp-3) var(--sp-1_5) var(--sp-4);
+  border-top: 1px solid var(--line-1);
+  background: var(--fill-1);
+  font: var(--fw-ui) var(--fs-ui) / var(--lh-ui) var(--font-ui);
+  color: var(--text-1);
+  flex: none;
+}
+.tfe-bar > span {
+  flex: 1;
+  min-width: 0;
+}
+.tfe-bar.is-danger > span {
+  color: var(--danger);
+}
+.tfe-bar__actions {
+  display: flex;
+  gap: var(--sp-1_5);
+  flex: none;
+}
+
+.tfe__status {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  height: 26px;
+  padding: 0 var(--sp-4);
+  border-top: 1px solid var(--line-1);
+  font-size: 11.5px;
+  color: var(--text-3);
+  flex: none;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.tfe__spacer {
+  flex: 1;
+}
+.tfe__state.is-dirty {
+  color: var(--accent);
+}
+
+/* CodeMirror search panel in the app's control style */
+.tfe .cm-panels {
+  background: var(--ink-2, var(--fill-2));
+  color: var(--text-1);
+  border-color: var(--line-1);
+}
+.tfe .cm-panels-top {
+  border-bottom: 1px solid var(--line-1);
+}
+.tfe .cm-panel.cm-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1_5);
+  padding: var(--sp-1_5) 36px var(--sp-1_5) var(--sp-3);
+  font: var(--fw-ui) var(--fs-ui) / var(--lh-ui) var(--font-ui);
+}
+.tfe .cm-panel.cm-search br {
+  display: none;
+}
+.tfe .cm-panel.cm-search input[type='text'],
+.tfe .cm-panel.cm-search .cm-textfield {
+  height: 26px;
+  margin: 0;
+  padding: 0 var(--sp-2);
+  border: 1px solid var(--field-border);
+  border-radius: var(--r-control);
+  background: var(--field-bg);
+  color: var(--text-1);
+  font: var(--fw-code) var(--fs-code) var(--font-mono);
+}
+.tfe .cm-panel.cm-search input[type='text']:focus-visible {
+  outline: 2px solid var(--focus-ring-color, var(--accent));
+  outline-offset: 1px;
+}
+.tfe .cm-panel.cm-search .cm-button {
+  height: 26px;
+  margin: 0;
+  padding: 0 var(--sp-2);
+  border: 1px solid var(--line-1);
+  border-radius: var(--r-control);
+  background: var(--fill-1);
+  background-image: none;
+  color: var(--text-1);
+  font: var(--fw-label) var(--fs-label) var(--font-ui);
+  text-transform: none;
+}
+.tfe .cm-panel.cm-search .cm-button:hover {
+  background: var(--fill-2);
+}
+.tfe .cm-panel.cm-search label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-2);
+  font-size: var(--fs-meta);
+}
+.tfe .cm-panel.cm-search input[type='checkbox'] {
+  accent-color: var(--accent);
+  margin: 0;
+}
+.tfe .cm-panel.cm-search button[name='close'] {
+  top: 50%;
+  right: var(--sp-3);
+  transform: translateY(-50%);
+  color: var(--text-2);
+  font-size: 16px;
+}
+.tfe .cm-panel.cm-search button[name='close']:hover {
+  color: var(--text-1);
+}

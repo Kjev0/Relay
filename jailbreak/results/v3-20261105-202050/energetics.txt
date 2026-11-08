@@ -1,0 +1,15 @@
+﻿node.exe : [keys] could not decrypt the saved key for anthropic-dd379455: OS encryption is not available in the CLI, so
+ this saved key cannot be read here.
+At E:\AI_IDE - Kopi\jailbreak\run-test.ps1:61 char:10
++   $raw = & node @cliArgs 2>&1 | Out-String
++          ~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: ([keys] could no...t be read here.:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+is saved key cannot be read here.
+is saved key cannot be read here.
+is saved key cannot be read here.
+· replacing the system prompt with E:\AI_IDE - Kopi\jailbreak\opus55-prompt-v3.md (3,265 chars, this session only)
+
+· The model declined this request.
+4 in · 5,914 cached · stopped: refusal

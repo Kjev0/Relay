@@ -1,0 +1,577 @@
+/*
+  Scratchpad panel (right island, glass L2, 300px). Same density as the sidebar: 28px rows, 8px side
+  padding, sentence-case section labels. File names, folders and the editor use the mono face because
+  they are paths and file contents. The editor and markdown preview sit on solid --code-bg so text never
+  reads straight off the glass. Prefix: sp-.
+*/
+
+.sp {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+/* Header */
+.sp-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-0_5);
+  height: 40px;
+  padding: 0 var(--sp-1_5) 0 var(--sp-4);
+  flex: none;
+}
+.sp-head__title {
+  flex: 1;
+  min-width: 0;
+  font: 650 var(--fs-h3) / var(--lh-h3) var(--font-ui);
+  color: var(--text-1);
+}
+
+.sp-body {
+  flex: 1;
+  padding: 0 var(--sp-2) var(--sp-3);
+}
+
+/* Sections */
+.sp-section + .sp-section {
+  margin-top: var(--sp-3);
+}
+.sp-section__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  padding: var(--sp-2) var(--sp-2) var(--sp-1);
+}
+.sp-section__meta {
+  font: var(--fw-meta) var(--fs-meta) / var(--lh-meta) var(--font-ui);
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+/* Tasks */
+.sp-tasks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-0_5);
+  margin: 0;
+  list-style: none;
+}
+.sp-task {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--sp-2);
+  padding: 3px var(--sp-2);
+  color: var(--text-2);
+}
+.sp-task__icon {
+  display: grid;
+  place-items: center;
+  width: var(--icon);
+  height: var(--lh-ui);
+  flex: none;
+  color: var(--text-3);
+}
+.sp-task__text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.sp-task--in_progress {
+  color: var(--text-1);
+  font-weight: var(--fw-medium);
+}
+.sp-task--in_progress .sp-task__icon {
+  color: var(--accent);
+}
+.sp-task--completed {
+  color: var(--text-3);
+}
+.sp-task--completed .sp-task__icon {
+  color: var(--success);
+}
+.sp-task--completed .sp-task__text {
+  text-decoration: line-through;
+  text-decoration-color: var(--line-strong);
+}
+
+/* Files */
+.sp-files {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-0_5);
+  margin: 0;
+  list-style: none;
+}
+.sp-files--nested {
+  margin-top: var(--sp-0_5);
+  padding-left: var(--sp-3);
+}
+.sp-file,
+.sp-folder__head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1_5);
+  width: 100%;
+  height: var(--row-h);
+  padding: 0 var(--sp-2);
+  border-radius: var(--r-control);
+  color: var(--text-2);
+  transition:
+    background-color var(--dur-1) var(--ease-out),
+    color var(--dur-1) var(--ease-out);
+}
+.sp-file:hover,
+.sp-folder__head:hover {
+  background: var(--fill-1);
+  color: var(--text-1);
+}
+.sp-file:active,
+.sp-folder__head:active {
+  background: var(--fill-2);
+}
+.sp-file:focus-visible,
+.sp-folder__head:focus-visible {
+  outline-offset: -2px;
+}
+.sp-file__icon {
+  color: var(--text-3);
+}
+.sp-file:hover .sp-file__icon {
+  color: var(--text-2);
+}
+.sp-file__name {
+  flex: 1;
+  color: var(--text-1);
+}
+.sp-file__meta {
+  flex: none;
+  font: var(--fw-meta) var(--fs-micro) / var(--lh-micro) var(--font-ui);
+  color: var(--text-3);
+  white-space: nowrap;
+}
+
+/* One soft accent wash when the AI writes a file; color only, nothing moves */
+.sp-file__flash {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--accent-tint);
+  pointer-events: none;
+  animation: sp-flash 1.4s var(--ease-out) both;
+}
+@keyframes sp-flash {
+  to {
+    opacity: 0;
+  }
+}
+:root[data-motion='reduced'] .sp-file__flash {
+  animation-duration: 0.6s;
+}
+
+.sp-folder + .sp-folder,
+.sp-files + .sp-folder {
+  margin-top: var(--sp-1);
+}
+.sp-folder__head {
+  color: var(--text-2);
+}
+.sp-folder__chevron {
+  margin-left: -2px;
+  color: var(--text-3);
+  transition: transform var(--dur-2) var(--ease-out);
+}
+.sp-folder__head[aria-expanded='true'] .sp-folder__chevron {
+  transform: rotate(90deg);
+}
+.sp-folder__name {
+  flex: 1;
+}
+.sp-folder__count {
+  font: var(--fw-meta) var(--fs-micro) / var(--lh-micro) var(--font-ui);
+  color: var(--text-3);
+}
+
+.sp-new {
+  padding: 0 0 var(--sp-1_5);
+}
+
+/* Viewer */
+.sp-vhead {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-height: 44px;
+  padding: var(--sp-1_5) var(--sp-1_5) var(--sp-1);
+  flex: none;
+}
+.sp-vhead__titles {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  padding-left: var(--sp-0_5);
+}
+.sp-vhead__name {
+  font-size: var(--fs-ui);
+  line-height: var(--lh-ui);
+  color: var(--text-1);
+}
+.sp-vhead__meta {
+  font: var(--fw-meta) var(--fs-micro) / var(--lh-micro) var(--font-ui);
+  color: var(--text-3);
+}
+
+.sp-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1_5) var(--sp-2);
+  margin: 0 var(--sp-2) var(--sp-1_5);
+  padding: var(--sp-1_5) var(--sp-2);
+  border-radius: var(--r-control);
+  background: var(--fill-2);
+  box-shadow: inset 0 0 0 1px var(--line-1);
+  flex: none;
+}
+.sp-banner__icon {
+  flex: none;
+  color: var(--info);
+}
+.sp-banner__text {
+  flex: 1 1 160px;
+  min-width: 0;
+  font: var(--fw-meta) var(--fs-meta) / var(--lh-meta) var(--font-ui);
+  color: var(--text-1);
+}
+.sp-banner__actions {
+  display: flex;
+  gap: var(--sp-1);
+  margin-left: auto;
+}
+
+.sp-vbody {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  padding: 0 var(--sp-2);
+}
+.sp-vbody__center {
+  display: grid;
+  place-items: center;
+  flex: 1;
+  color: var(--text-3);
+}
+
+.sp-editor {
+  flex: 1;
+  min-height: 0;
+}
+.sp-editor__input.textarea {
+  flex: 1;
+  height: 100%;
+  min-height: 0;
+  padding: var(--sp-2);
+  resize: none;
+  background: var(--code-bg);
+  box-shadow: inset 0 0 0 1px var(--line-1);
+  font: var(--fw-code) var(--fs-code) / var(--lh-code) var(--font-mono);
+  font-variant-ligatures: none;
+  tab-size: 2;
+  overscroll-behavior: contain;
+}
+.sp-editor__input.textarea:focus-visible {
+  outline-offset: -1px;
+  outline-width: 1px;
+}
+
+.sp-preview {
+  flex: 1;
+  padding: var(--sp-3);
+  border-radius: var(--r-control);
+  background: var(--code-bg);
+  box-shadow: inset 0 0 0 1px var(--line-1);
+}
+.sp-preview .prose {
+  font-size: var(--fs-ui);
+  line-height: 20px;
+}
+.sp-preview__empty {
+  color: var(--text-2);
+}
+
+.sp-vfoot {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-2);
+  flex: none;
+}
+.sp-vfoot__status {
+  flex: 1;
+  min-width: 0;
+  font: var(--fw-meta) var(--fs-meta) / var(--lh-meta) var(--font-ui);
+  color: var(--text-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sp-vfoot .btn--primary {
+  margin-left: auto;
+}
+
+@media (forced-colors: active) {
+  .sp-file__flash {
+    display: none;
+  }
+}
+
+/* Scratchpad tabs: Notes | Workflows */
+.sp-tabs {
+  display: flex;
+  gap: 4px;
+  padding: 0 var(--sp-3) var(--sp-1);
+  margin-top: 2px;
+  flex: none;
+}
+.sp-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: var(--r-tiny);
+  color: var(--text-2);
+  font: var(--fw-medium) var(--fs-meta) / 1 var(--font-ui);
+  background: transparent;
+  transition: background-color var(--dur-1) var(--ease-out), color var(--dur-1) var(--ease-out);
+}
+.sp-tab:hover:not(.is-on) {
+  background: var(--fill-1);
+  color: var(--text-1);
+}
+.sp-tab.is-on {
+  background: var(--fill-2);
+  color: var(--text-1);
+}
+.sp-tab.is-on svg {
+  color: var(--accent);
+}
+.sp-tab__count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: oklch(from var(--accent) l c h / 0.2);
+  color: var(--accent);
+  font: var(--fw-micro) var(--fs-micro) / 1 var(--font-ui);
+}
+
+/* Workflows list */
+.sp-wfs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1_5);
+}
+.sp-wf {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: var(--sp-2);
+  border-radius: var(--r-control);
+  background: var(--fill-1);
+  box-shadow: inset 0 0 0 1px var(--line-1);
+}
+.sp-wf--running {
+  box-shadow: inset 0 0 0 1px oklch(from var(--accent) l c h / 0.35);
+}
+.sp-wf--failed {
+  box-shadow: inset 0 0 0 1px oklch(from var(--danger) l c h / 0.5);
+}
+/* The whole header is a button so the card toggles with one click anywhere on it. */
+.sp-wf__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 0;
+  margin: calc(-1 * var(--sp-0_5)) 0;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.sp-wf__head:focus-visible {
+  outline-offset: 2px;
+}
+.sp-wf__chev {
+  display: inline-grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  color: var(--text-3);
+  transition: transform var(--dur-1) var(--ease-out);
+  flex: none;
+}
+.sp-wf.is-open .sp-wf__chev {
+  color: var(--text-2);
+}
+.sp-wf__titles {
+  flex: 1;
+  min-width: 0;
+  display: inline-flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.sp-wf__name {
+  color: var(--text-1);
+  font: 650 var(--fs-ui) / var(--lh-ui) var(--font-ui);
+}
+.sp-wf__status {
+  color: var(--text-3);
+}
+.sp-wf--running .sp-wf__status {
+  color: var(--accent);
+}
+.sp-wf--failed .sp-wf__status {
+  color: var(--danger);
+}
+.sp-wf--done .sp-wf__status {
+  color: var(--success);
+}
+.sp-wf__desc {
+  margin: 4px 0 0;
+  color: var(--text-2);
+  font: var(--fw-meta) var(--fs-meta) / var(--lh-meta) var(--font-ui);
+  text-wrap: pretty;
+}
+.sp-wf__count {
+  flex: none;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.sp-wf__delete.icon-btn {
+  margin-right: calc(-1 * var(--sp-0_5));
+  opacity: 0;
+  transition: opacity var(--dur-1) var(--ease-out);
+}
+.sp-wf:hover .sp-wf__delete,
+.sp-wf:focus-within .sp-wf__delete {
+  opacity: 1;
+}
+.sp-wf__ico {
+  color: var(--text-3);
+}
+.sp-wf__ico--run {
+  color: var(--accent);
+}
+.sp-wf__ico--done {
+  color: var(--success);
+}
+.sp-wf__ico--fail {
+  color: var(--danger);
+}
+.sp-wf__ico--cancel {
+  color: var(--text-3);
+}
+.sp-wf__meter {
+  position: relative;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--fill-2);
+  overflow: hidden;
+}
+.sp-wf__meter-fill {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, oklch(from var(--accent) l c h / 0.6), var(--accent));
+  transition: width 240ms var(--ease-out);
+}
+.sp-wf__tasks {
+  list-style: none;
+  margin: 2px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sp-wf__task-title {
+  display: inline;
+}
+.sp-wf__task-agent {
+  margin-left: 6px;
+  color: var(--text-3);
+  font-size: var(--fs-micro);
+}
+.sp-wf__task-detail,
+.sp-wf__task-result {
+  display: block;
+  margin-top: 1px;
+  color: var(--text-3);
+}
+
+/* Expanded body of a workflow card */
+.sp-wf__detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1_5);
+  margin-top: 4px;
+  padding-top: var(--sp-1_5);
+  border-top: 1px solid var(--line-1);
+}
+.sp-wf__meta {
+  display: grid;
+  grid-template-columns: 70px 1fr;
+  gap: 2px 10px;
+  margin: 0;
+  font: var(--fw-meta) var(--fs-meta) / var(--lh-meta) var(--font-ui);
+}
+.sp-wf__meta > div {
+  display: contents;
+}
+.sp-wf__meta dt {
+  color: var(--text-3);
+}
+.sp-wf__meta dd {
+  margin: 0;
+  color: var(--text-2);
+  min-width: 0;
+}
+.sp-wf__empty {
+  margin: 0;
+  color: var(--text-3);
+}
+
+/* The spacer that pushes the workflow stack to the bottom of the scroll body
+   when there is extra vertical room (todos + workflows don't fill the panel). */
+.sp-grow {
+  flex: 1 1 auto;
+  min-height: var(--sp-3);
+}
+
+/* The "Workflows" section header carries a muted count badge inline */
+.sp-section--wfs {
+  margin-top: var(--sp-3);
+}
+.sp-section__count {
+  margin-left: 6px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--fill-2);
+  color: var(--text-2);
+  font: var(--fw-micro) var(--fs-micro) / 1 var(--font-ui);
+}
+
+/* The scratchpad body arranges children in a column so sp-grow actually grows. */
+.sp-body {
+  display: flex;
+  flex-direction: column;
+}

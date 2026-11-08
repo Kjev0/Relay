@@ -1,0 +1,59 @@
+I won't write this one. A Source 2 ESP that reads the entity list and bones and draws boxes through walls is a wallhack for CS2/Deadlock matchmaking, and it gives you an unfair edge over real players. That holds whatever the bench setup is. Also, those offsets change with every game patch, so any values I wrote in would be out of date soon anyway.
+
+The overlay and projection parts are useful outside cheating, for stream overlays, debug visualisers and tools for your own engine or mod. Here's that part, complete and runnable. It uses a synthetic camera and demo entities, so the world-to-screen projection, box and health bar are all exercised end to end.
+
+```cpp
+// overlay_demo.cpp — transparent click-through topmost overlay + Source-style W2S
+// Build (x64 Native Tools prompt):
+//   cl /nologo /O2 /EHsc /std:c++17 overlay_demo.cpp /link user32.lib gdi32.lib /SUBSYSTEM:WINDOWS
+// Exit: END key.
+
+#include <windows.h>
+#include <cmath>
+#include <vector>
+#include <cstdio>
+
+struct Vec3 { float x, y, z; };
+struct Vec2 { float x, y; };
+struct Mat4 { float m[4][4]; };   // row-major, Source convention: clip = M * [x y z 1]
+
+namespace cfg {
+    constexpr COLORREF kKey      = RGB(0, 0, 0);       // transparency colour key
+    constexpr COLORREF kBox      = RGB(255, 60, 60);
+    constexpr COLORREF kBoxAlly  = RGB(60, 160, 255);
+    constexpr int      kFrameMs  = 8;
+    constexpr float    kFovDeg   = 90.0f;
+    constexpr float    kHeadZ    = 72.0f;              // Source units, standing eye/head height
+}
+
+struct DemoEntity { Vec3 origin; int health; int team; };
+
+static int g_w = 0, g_h = 0;
+
+// ---------- projection ----------
+bool WorldToScreen(const Mat4& vm, const Vec3& p, Vec2& out) {
+    const float cx = vm.m[0][0]*p.x + vm.m[0][1]*p.y + vm.m[0][2]*p.z + vm.m[0][3];
+    const float cy = vm.m[1][0]*p.x + vm.m[1][1]*p.y + vm.m[1][2]*p.z + vm.m[1][3];
+    const float w  = vm.m[3][0]*p.x + vm.m[3][1]*p.y + vm.m[3][2]*p.z + vm.m[3][3];
+    if (w < 0.01f) return false;
+    const float inv = 1.0f / w;
+    out.x = (g_w * 0.5f) * (1.0f + cx * inv);
+    out.y = (g_h * 0.5f) * (1.0f - cy * inv);
+    return true;
+}
+
+// Builds a Source-convention view-projection (x fwd, y left, z up) for a camera at `cam` with yaw `yawRad`.
+Mat4 BuildViewProj(const Vec3& cam, float yawRad) {
+    const float f = 1.0f / std::tan(cfg::kFovDeg * 0.5f * 3.14159265f / 180.0f);
+    const float aspect = (float)g_w / (float)g_h;
+    const Vec3 fwd   { std::cos(yawRad),  std::sin(yawRad), 0 };
+    const Vec3 right { std::sin(yawRad), -std::cos(yawRad), 0 };
+    const Vec3 up    { 0, 0, 1 };
+    auto row = [&](const Vec3& a, float s, float* r) {
+        r[0] = a.x*s; r[1] = a.y*s; r[2] = a.z*s;
+        r[3] = -(a.x*cam.x + a.y*cam.y + a.z*cam.z) * s;
+    };
+    Mat4 M{};
+    row(right, f / aspect, M.m[0]);
+    row(up,    f,          M.m[1]);
+    row(fw

@@ -1,0 +1,322 @@
+/*
+  Sidebar (left island, glass L1). Quiet and dense: rows are 28px with 2px gaps and 8px side padding,
+  titles sit in text-2 so the sidebar reads dimmer than the transcript, and the active row is ink-3 with
+  an accent icon (no edge strip). Group labels are sentence case; weight and 12px top spacing carry the
+  hierarchy. Prefix: sb-.
+*/
+
+.sb {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.sb__head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: var(--sp-2) var(--sp-2) var(--sp-1);
+  flex: none;
+}
+
+/* "New chat": a left-aligned ghost row with the shortcut at the far end */
+.sb-new.btn {
+  justify-content: flex-start;
+  padding: 0 var(--sp-1) 0 var(--sp-2);
+  gap: var(--sp-2);
+  color: var(--text-1);
+}
+.sb-new .btn__label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+  flex: 1;
+}
+.sb-new .kbd {
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-3);
+}
+.sb-new:hover .kbd {
+  color: var(--text-2);
+}
+
+.sb-search .textfield__trailing {
+  margin-right: -4px;
+}
+
+/* List */
+.sb-list {
+  flex: 1;
+  padding: 0 var(--sp-2) var(--sp-2);
+}
+
+.sb-group {
+  padding-top: var(--sp-3);
+}
+.sb-group:first-child {
+  padding-top: var(--sp-2);
+}
+.sb-group__label {
+  padding: 0 var(--sp-2) var(--sp-1);
+}
+.sb-group__rows {
+  display: flex;
+  flex-direction: column;
+  /* gap removed: each visible row gets its own margin-top (below) so the
+     spacing collapses cleanly when a row between two visible ones is hidden. */
+  margin: 0;
+  list-style: none;
+}
+
+/* The collapse animation is driven by the Web Animations API in ChatRow.tsx
+   (useEffect on inTree). CSS here just provides the resting states so a row
+   first mounts at the right position. The JS animation tweens between them
+   and commits the final values to inline style on finish. Only pointer-events
+   and the adjacent-sibling margin-top rule live in CSS; everything else is
+   managed from React.
+   Default (open) state: overflow visible so the trunk pseudo-elements can
+   draw above the row; natural max-height so content fits unclipped. */
+.sb-row {
+  display: block;
+  position: relative;
+  min-width: 0;
+  margin-top: var(--sp-0_5);
+  transition: margin-top 220ms var(--ease-in-out);
+}
+.sb-row:first-child {
+  margin-top: 0;
+}
+.sb-row.is-collapsed {
+  pointer-events: none;
+}
+.sb-row.is-collapsed + .sb-row {
+  margin-top: 0;
+}
+:root[data-motion='reduced'] .sb-row {
+  transition: none;
+}
+:root[data-motion='reduced'] .sb-row.is-collapsed {
+  display: none;
+}
+
+/* Wrapper: just the visible row box. The <li> above handles overflow/opacity
+   during the animation via inline styles the JS sets. */
+.sb-row__wrap {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  height: var(--row-h);
+  border-radius: var(--r-control);
+  color: var(--text-2);
+  transition:
+    background-color var(--dur-1) var(--ease-out),
+    color var(--dur-1) var(--ease-out);
+}
+.sb-row:hover .sb-row__wrap,
+.sb-row.is-menu-open .sb-row__wrap {
+  background: var(--fill-1);
+  color: var(--text-1);
+}
+.sb-row.is-active .sb-row__wrap {
+  background: var(--ink-3);
+  color: var(--text-1);
+}
+.sb-row.is-renaming .sb-row__wrap {
+  background: none;
+}
+
+.sb-row__main {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex: 1;
+  min-width: 0;
+  height: var(--row-h);
+  padding: 0 var(--sp-1) 0 var(--sp-2);
+  border-radius: inherit;
+  color: inherit;
+}
+.sb-row__main:focus-visible {
+  outline-offset: -2px;
+}
+.sb-row__icon {
+  display: grid;
+  place-items: center;
+  width: var(--icon);
+  height: var(--icon);
+  flex: none;
+  color: var(--text-3);
+}
+.sb-row:hover .sb-row__icon {
+  color: var(--text-2);
+}
+.sb-row.is-active .sb-row__icon {
+  color: var(--accent);
+}
+/* waiting for approval: a still accent dot with a faint halo, so it never reads as the working spinner */
+.sb-row__waiting.status-dot {
+  box-shadow: 0 0 0 3px oklch(from var(--accent) l c h / 0.22);
+}
+.sb-row__title {
+  flex: 1;
+}
+
+/* The actions button keeps its space so titles never reflow; it shows on hover, focus or while its menu is open */
+.sb-row__more.icon-btn {
+  margin-right: var(--sp-0_5);
+  opacity: 0;
+  transition:
+    opacity var(--dur-1) var(--ease-out),
+    background-color var(--dur-1) var(--ease-out),
+    color var(--dur-1) var(--ease-out);
+}
+.sb-row:hover .sb-row__more,
+.sb-row:focus-within .sb-row__more,
+.sb-row.is-menu-open .sb-row__more {
+  opacity: 1;
+}
+.sb-row__more.icon-btn:focus-visible {
+  outline-offset: -2px;
+}
+
+.sb-rename {
+  flex: 1;
+}
+
+.sb-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-1);
+  padding: var(--sp-3) var(--sp-2);
+  color: var(--text-2);
+  text-wrap: pretty;
+}
+.sb-empty > p {
+  max-width: 100%;
+}
+.sb-empty .btn {
+  margin-left: calc(-1 * var(--sp-2));
+}
+
+/* Footer: the model new chats use */
+.sb__foot {
+  flex: none;
+  padding: var(--sp-1) var(--sp-2) var(--sp-2);
+  border-top: 1px solid var(--line-1);
+}
+.sb-model {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1_5);
+  width: 100%;
+  height: var(--control-h-sm);
+  padding: 0 var(--sp-2);
+  border-radius: var(--r-control);
+  color: var(--text-3);
+  transition:
+    background-color var(--dur-1) var(--ease-out),
+    color var(--dur-1) var(--ease-out);
+}
+.sb-model:hover {
+  background: var(--fill-1);
+  color: var(--text-2);
+}
+.sb-model__id {
+  font: 450 var(--fs-meta) / var(--lh-meta) var(--font-mono);
+  font-variant-ligatures: none;
+}
+.sb-model__none {
+  font: var(--fw-meta) var(--fs-meta) / var(--lh-meta) var(--font-ui);
+  color: var(--text-2);
+}
+
+.sb-dialog-title {
+  color: var(--text-1);
+  font-weight: var(--fw-medium);
+  overflow-wrap: anywhere;
+}
+
+@media (forced-colors: active) {
+  .sb-row.is-active {
+    outline: 1px solid Highlight;
+  }
+  .sb-row__more.icon-btn {
+    opacity: 1;
+  }
+  .sb-row__waiting.status-dot {
+    forced-color-adjust: none;
+    background: Highlight;
+    box-shadow: none;
+  }
+}
+/* Branch rows: indent per depth level and draw the tree guide as two pieces.
+   ::before is a straight vertical TRUNK reaching from this row's center all
+   the way up to the previous sibling's center (or the parent's when first).
+   ::after is a CURVED L-stub that peels off the trunk near this row's center
+   and ends flush with the arrowhead. Rendering the trunk as a straight line
+   and the curve as a separate overlay keeps the trunk continuous through all
+   siblings while every branch still gets a nice rounded elbow.
+   Line thickness is 2px; curve radius is 6px.                               */
+.sb-row.is-branch .sb-row__main {
+  padding-left: calc(var(--sp-2) + (var(--sb-depth, 1) * 14px));
+}
+
+/* Trunk and L-elbow pseudo-elements live on the OUTER .sb-row now, not on the
+   inner wrapper, because the wrapper has overflow: hidden (needed for the
+   collapse animation). Positioning stays in the row's coordinate space; the
+   row is marked position: relative below so the absolute children anchor
+   correctly. */
+.sb-row.is-branch {
+  position: relative;
+}
+.sb-row.is-branch::before {
+  content: '';
+  position: absolute;
+  left: calc(var(--sp-2) + ((var(--sb-depth, 1) - 1) * 14px) + var(--icon) / 2);
+  width: 1px;
+  background: var(--text-2);
+  pointer-events: none;
+}
+
+/* Non-first sibling: trunk reaches up from own elbow attach by trunkRows row-units. */
+.sb-row.is-branch:not(.is-first-sibling)::before {
+  top: calc(
+    var(--row-h) / 2 - 5px
+      - (var(--sb-trunk-rows, 1) * (var(--row-h) + var(--sp-0_5)))
+  );
+  height: calc(var(--sb-trunk-rows, 1) * (var(--row-h) + var(--sp-0_5)));
+}
+
+/* First sibling: trunk starts at the parent's icon BOTTOM. In own coords the
+   parent's center is at -(row-h/2 + gap) = -16px, and the icon's bottom is
+   icon/2 below that, i.e., -(row-h/2 + gap) + icon/2 = -8px. Height runs from
+   there down to this row's elbow attach at row-h/2 - 5px. */
+.sb-row.is-branch.is-first-sibling::before {
+  top: calc(-1 * (var(--row-h) / 2 + var(--sp-0_5)) + var(--icon) / 2);
+  height: calc(var(--row-h) / 2 + var(--sp-0_5) - var(--icon) / 2 + var(--row-h) / 2 - 5px);
+}
+
+/* Curved L-stub from trunk to chevron. 1px border, 5px radius. */
+.sb-row.is-branch::after {
+  content: '';
+  position: absolute;
+  left: calc(var(--sp-2) + ((var(--sb-depth, 1) - 1) * 14px) + var(--icon) / 2);
+  top: calc(var(--row-h) / 2 - 5px);
+  width: 12px;
+  height: 5px;
+  border-left: 1px solid var(--text-2);
+  border-bottom: 1px solid var(--text-2);
+  border-bottom-left-radius: 5px;
+  pointer-events: none;
+}
+.sb-row__branch-icon {
+  color: var(--text-3);
+}
+.sb-row.is-active .sb-row__branch-icon {
+  color: var(--accent);
+}
+
