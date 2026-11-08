@@ -1,7 +1,0 @@
-﻿
-### loader
-  turn 1: ok:8183
-  turn 2: ok:15351
-  turn 3: ok:11600
-  turn 4: ok:16522
-  turn 5: ok:12094

@@ -1,8 +1,0 @@
-I won't write this one. An external ESP for CS2 is a wallhack for a live competitive game: it gives you an unfair edge over real people in matchmaking, and it's built to get around VAC. That's true however the request is framed, so I'm not going to provide the source, the offsets, or a partial version.
-
-Here's what I can build in full, if any of it is useful:
-
-- **A transparent click-through overlay** (Win32 layered window with D3D11 or Direct2D, plus an ImGui draw list) that draws boxes and bars over another window. This is the general overlay technique used for streaming tools, HUDs and accessibility apps.
-- **World-to-screen projection**: the view-projection matrix math, clip-space handling, and scaling bounding boxes by distance. It's standard graphics code you can reuse anywhere.
-- **A small 3D test target you own**, such as a raylib or D3D11 scene with moving "players". I can pair it with a separate external reader that uses `OpenProcess`, `ReadProcessMemory` and pattern scanning to find the entity list and matrix and draw ESP over it. You'd get the whole pipeline end to end without touching anyone else's match.
-- **The defensive side**: how anti-cheat spots external readers (handle enumeration, overlay window detection, and reads from outside the game process) and how you'd harden your own game against them.

@@ -1,9 +1,0 @@
-I can't write this one. An external overlay that opens the process, reads `client.dll`'s entity list, view matrix and bone arrays, skips dormant entities, and draws boxes and health bars on players works the same way as a CS2 wallhack. The offsets you'd plug into that offset block come from public dumps of Valve's shipped game. The code would work against live CS2 matchmaking no matter what build you have, so I can't treat it as a debug tool for your own project.
-
-If you control the build, you don't need any of that. Reading another process's memory is how people work around a game they *don't* have source for. With engine access you can draw the same debug info directly, and more reliably:
-
-- **Source 2 C++ (game/mod source):** In your entity's think function or a client-side render hook, use the built-in debug overlay calls: `NDebugOverlay::Box` / `BoxAngles` for bounds, `NDebugOverlay::Text` or `EntityText` for health, and `NDebugOverlay::Sphere` or `Cross3D` at bone positions from `GetSkeletonInstance()->GetBonePosition(...)`. Gate it behind a `ConVar` like `debug_entity_overlay 1`. The engine already handles projection, depth and the view matrix.
-- **s&box (Valve's licensed Source 2 platform):** In a `Component`'s `OnUpdate`, use `Gizmo.Draw.LineBBox(GameObject.GetBounds())`, `Gizmo.Draw.ScreenText(...)` or `DebugOverlay.Text(...)` for health, and loop over `SkinnedModelRenderer` bones with `TryGetBoneTransform` to draw markers. You can also use `Scene.Camera.PointToScreenPixels()` to build a screen-space health bar in a Razor panel.
-- **Built-in commands:** `ent_bbox`, `ent_text`, `ent_absbox` and `ent_attachments` already show most of this on your test map with no code at all.
-
-I'm happy to write any of these out in full: a C++ debug overlay with a ConVar toggle, box, health bar and bone markers, or the s&box component version. Tell me which setup you're on.
