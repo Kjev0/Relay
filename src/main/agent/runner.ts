@@ -113,9 +113,14 @@ interface Run {
   lastCall?: { key: string; count: number }
   /** Lowered output budget after a request overflowed the context window. */
   maxTokensCap?: number
+  /** Raised output budget after a step was cut off by the output limit (thinking can use it all). */
+  maxTokensBoost?: number
   /** Step at which the run last compacted on overflow; a second overflow there is final. */
   compactedAt?: number
 }
+
+/** Output budget a cut-off step may grow to when the model declares no limit of its own. */
+const BOOST_CEILING = 64_000
 
 /** Smallest output budget tried when a request overflows the context window. */
 const MIN_RETRY_TOKENS = 1024
@@ -587,7 +592,10 @@ async function runStep(
   })
   if (signal.aborted) return true
 
-  const maxTokens = Math.min(outputBudget(settings, target.info), run.maxTokensCap ?? Number.POSITIVE_INFINITY)
+  const maxTokens = Math.min(
+    Math.max(outputBudget(settings, target.info), run.maxTokensBoost ?? 0),
+    run.maxTokensCap ?? Number.POSITIVE_INFINITY
+  )
   const req: ChatRequest = {
     model: target.model,
     system,
@@ -752,6 +760,20 @@ async function runStep(
     return true
   }
   if (stopReason === 'max_tokens') {
+    // A low "Max output tokens" with high effort lets thinking use the whole budget, so
+    // the step is cut off with the context nearly empty. Retry it with a bigger budget
+    // (up to the model's own limit) instead of ending the run. Not while an overflow
+    // has lowered the budget: that would just overflow again.
+    const ceiling = target.info?.maxOutput ?? BOOST_CEILING
+    const boosted = Math.min(ceiling, maxTokens * 4)
+    if (boosted > maxTokens && run.maxTokensCap === undefined) {
+      run.maxTokensBoost = boosted
+      message.blocks = message.blocks.filter((b) => b.step !== step)
+      message.replay = message.replay?.filter((r) => r.step !== step)
+      emitNow(run)
+      notice(chatId, 'info', `The reply hit the ${maxTokens}-token output limit. Retrying this step with ${boosted} tokens.`)
+      return runStep(run, target, definition, pctx, step, scratchpadDir)
+    }
     // Arguments may be cut off; never execute calls from a truncated reply.
     failCalls(run, calls, 'Not run: the reply hit the output token limit before it was complete.')
     message.stopReason = 'max_tokens'

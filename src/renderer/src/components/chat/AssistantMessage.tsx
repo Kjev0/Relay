@@ -82,6 +82,11 @@ const STOPPED: StopNoteText = { icon: CircleStop, text: 'Stopped' }
 const DECLINE_RE =
   /^\s*(?:i'?m sorry,? but |sorry,? (?:but )?|i apologi[sz]e,? but |unfortunately,? )?i(?:'m| am) (?:not able|unable) to\b|^\s*(?:i'?m sorry,? but |sorry,? (?:but )?|i apologi[sz]e,? but |unfortunately,? )?i (?:can'?t|cannot|can not|won'?t|will not|must decline|have to decline|don'?t feel comfortable)\b/i
 
+/** Stopped by the output token or step limit: "Continue." picks it up (also on the first prompt's reply). */
+function hitLimit(message: AssistantMsg): boolean {
+  return message.status === 'done' && (message.stopReason === 'max_tokens' || message.stopReason === 'max_steps')
+}
+
 /** The model refused: a refusal stop, or a reply whose text opens with a decline. */
 function declined(message: AssistantMsg): boolean {
   if (message.status !== 'done') return false
@@ -228,7 +233,7 @@ export const AssistantMessage = memo(function AssistantMessage({ message, folder
       {idle && <WorkingPlaceholder />}
       {message.status === 'error' && <ErrorPanel error={message.error} canRetry={isLast} busy={busy} />}
       <StopNote message={message} />
-      {isLast && afterFirstPrompt && declined(message) && (
+      {isLast && ((afterFirstPrompt && declined(message)) || hitLimit(message)) && (
         <div className="msg__continue">
           <Button size="sm" icon={Play} disabled={busy} onClick={() => void useApp.getState().sendText('Continue.')}>
             Continue

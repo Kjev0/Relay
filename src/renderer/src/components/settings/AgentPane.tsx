@@ -111,10 +111,12 @@ export function AgentPane() {
   const defaultModel = defaultProviderId
     ? enabled.find((p) => p.id === defaultProviderId)?.models.find((m) => m.id === defaultModelId)
     : enabled[0]?.models[0]
-  const outputCap = defaultModel?.maxOutput ?? defaultModel?.contextWindow ?? 1_000_000
-  const tokensHint = defaultModel
-    ? `Longest reply per model call. ${modelLabel(defaultModel)} allows up to ${outputCap.toLocaleString()}.`
-    : 'Longest reply per model call. Models with a lower limit use their own.'
+  // The setting goes to 1M; each request is still capped at the model's own output limit
+  // (runner outputBudget, provider clampMaxTokens), since the API rejects anything above it.
+  const outputCap = defaultModel?.maxOutput
+  const tokensHint = outputCap
+    ? `Longest reply per model call, up to 1,000,000. ${modelLabel(defaultModel!)} replies are capped at its limit of ${outputCap.toLocaleString()} per call.`
+    : 'Longest reply per model call, up to 1,000,000. Models with a lower limit use their own.'
 
   const modelValue =
     settings.defaultProviderId && settings.defaultModelId ? choiceKey(settings.defaultProviderId, settings.defaultModelId) : AUTO
@@ -271,7 +273,7 @@ export function AgentPane() {
             className="set-w-sm"
             value={ag.maxTokens}
             min={256}
-            max={Math.max(256, outputCap)}
+            max={1_000_000}
             step={256}
             onCommit={(v) => v !== undefined && setAgent({ maxTokens: v })}
           />
