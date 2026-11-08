@@ -61,7 +61,7 @@ function formatMB(bytes: number): string {
 }
 
 /**
- * Prism's own bookkeeping files, never shown or writable by name. `rel` is
+ * Relay's own bookkeeping files, never shown or writable by name. `rel` is
  * relative to the scratchpad with forward slashes. The file tools check it too,
  * so the model cannot rewrite who authored a file.
  */
@@ -93,7 +93,7 @@ export function cleanScratchName(name: unknown): string {
     if (WIN_RESERVED.test(seg)) throw new Error(`"${seg}" is a reserved name on Windows`)
   }
   const clean = segments.join('/')
-  if (isInternal(clean)) throw new Error(`"${clean}" is reserved by Prism`)
+  if (isInternal(clean)) throw new Error(`"${clean}" is reserved by Relay`)
   return clean
 }
 

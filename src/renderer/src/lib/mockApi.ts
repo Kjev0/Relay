@@ -357,7 +357,7 @@ export function createMockApi(): PrismAPI {
   const ownSkill = (id: string): SeedSkill => {
     const s = skillFiles.get(id)
     if (!s) throw new Error('That skill no longer exists.')
-    if (s.source !== 'personal') throw new Error('Only your own skills can be changed in Prism. Edit this one in its folder.')
+    if (s.source !== 'personal') throw new Error('Only your own skills can be changed in Relay. Edit this one in its folder.')
     return s
   }
   let importedOnce = false

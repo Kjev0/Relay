@@ -10,6 +10,7 @@ import type { Effort, ModelInfo } from '@shared/types'
 import {
   baseUrl,
   clampMaxTokens,
+  CONTEXT_RE,
   configHeaders,
   extraBool,
   parseToolArguments,
@@ -261,7 +262,7 @@ function errorFromEvent(ev: Wire): ProviderError {
         : t === 'api_error' || t === 'timeout_error'
           ? 'server'
           : t === 'invalid_request_error'
-            ? /prompt is too long|context/i.test(msg)
+            ? CONTEXT_RE.test(msg)
               ? 'context_length'
               : 'bad_request'
             : t === 'authentication_error'

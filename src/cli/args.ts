@@ -1,5 +1,5 @@
-// Argument parsing for the CLI. Hand-rolled so `prism --flag=value` and
-// `prism --flag value` both work and nothing pulls in a dependency.
+// Argument parsing for the CLI. Hand-rolled so `relay --flag=value` and
+// `relay --flag value` both work and nothing pulls in a dependency.
 
 import type { PermissionMode } from '@shared/types'
 
@@ -30,12 +30,12 @@ export interface CliOptions {
 
 const MODES: PermissionMode[] = ['ask', 'auto-edit', 'read-only', 'yolo']
 
-export const USAGE = `prism — the Prism agent loop in a terminal
+export const USAGE = `relay — the Relay agent loop in a terminal
 
 Usage
-  prism                       start an interactive session
-  prism -p "fix the build"    one prompt, print the reply, exit
-  prism "fix the build"       same, prompt given as an argument
+  relay                       start an interactive session
+  relay -p "fix the build"    one prompt, print the reply, exit
+  relay "fix the build"       same, prompt given as an argument
 
 Options
   -p, --print                 one-shot: send the prompt, print, exit

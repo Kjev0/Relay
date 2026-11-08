@@ -46,7 +46,7 @@ export function Welcome() {
   return (
     <div className="welcome">
       <div className="welcome__inner">
-        <h1 className="welcome__title t-display">{first ? basename(first) : 'Prism'}</h1>
+        <h1 className="welcome__title t-display">{first ? basename(first) : 'Relay'}</h1>
         {first && (
           <div className="welcome__path mono-id truncate" title={folders.join('\n')}>
             {shortenPath(first, 72)}

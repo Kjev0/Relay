@@ -8,15 +8,14 @@
 // notifications, dialogs, the window itself and the display list.
 //
 // What stays real: the user data directory. app.getPath('userData') resolves to
-// the same folder Electron uses (%APPDATA%\Prism and friends), so the CLI and
+// the same folder Electron uses (%APPDATA%\Relay and friends), so the CLI and
 // the desktop app share providers.json, settings.json, instructions.md,
 // model-prompts.json and the chat store.
 
 import { EventEmitter } from 'node:events'
+import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-
-const APP_NAME = 'Prism'
 
 function appDataDir(): string {
   if (process.platform === 'win32') {
@@ -28,6 +27,8 @@ function appDataDir(): string {
 
 const home = os.homedir()
 const appData = appDataDir()
+// Same rule as src/main/index.ts: installs from before the rename keep their Prism folder.
+const APP_NAME = fs.existsSync(path.join(appData, 'Prism')) ? 'Prism' : 'Relay'
 
 const PATHS: Record<string, string> = {
   home,

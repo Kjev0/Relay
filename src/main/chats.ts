@@ -103,12 +103,12 @@ function must(id: ID): Chat {
 
 function repairBlock(b: Loose): Block {
   if (b.type === 'tool' && typeof b.status === 'string' && UNFINISHED_TOOL.has(b.status)) {
-    // Prism quit mid-run; the model still needs exactly one result per tool call
+    // Relay quit mid-run; the model still needs exactly one result per tool call
     return {
       ...b,
       status: 'interrupted',
       isError: true,
-      output: optStr(b.output) ?? 'Interrupted: Prism closed before this tool finished.'
+      output: optStr(b.output) ?? 'Interrupted: Relay closed before this tool finished.'
     } as Block
   }
   return b as Block
@@ -353,7 +353,7 @@ function resolveFolder(input: unknown): string {
   if (!isAbsolute(input)) throw new Error(`Folder paths must be absolute: ${input}`)
   const p = normalizeFolder(input)
   // userData holds the API keys and every chat; the AI never gets it as a workspace
-  if (isInside(p, paths.root)) throw new Error("Prism's own data folder can't be added as a workspace folder")
+  if (isInside(p, paths.root)) throw new Error("Relay's own data folder can't be added as a workspace folder")
   return p
 }
 

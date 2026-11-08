@@ -12,7 +12,7 @@ import { Emitter } from './util/emitter'
 // Skills are folders with a SKILL.md: YAML front matter (name, description)
 // followed by instructions. It is the format Claude Code and the Agent Skills
 // spec use, so existing skills work unchanged. Where they come from:
-//   personal  <userData>/skills/<name>/          created and edited in Prism
+//   personal  <userData>/skills/<name>/          created and edited in Relay
 //   claude    ~/.claude/skills/<name>/            Claude Code's personal skills (a setting)
 //   project   <folder>/.prism/skills/<name>/ and <folder>/.claude/skills/<name>/
 //             for each workspace folder of a chat
@@ -29,7 +29,7 @@ const MAX_ZIP_BYTES = 50 * 1024 * 1024
 const MAX_ZIP_FILES = 5000
 const MAX_UNZIPPED_BYTES = 200 * 1024 * 1024
 const MAX_LISTED_FILES = 1000
-/** Largest text file inside a skill that can be opened in Prism's editor. */
+/** Largest text file inside a skill that can be opened in Relay's editor. */
 const MAX_EDIT_FILE = 2 * 1024 * 1024
 const SOURCE_RANK: Record<SkillSource, number> = { personal: 0, project: 1, claude: 2 }
 
@@ -221,7 +221,7 @@ function finalize(all: SkillInfo[]): SkillInfo[] {
 function requirePersonal(list: SkillInfo[], id: string): SkillInfo {
   const skill = list.find((s) => s.id === id)
   if (!skill) throw new Error('That skill no longer exists.')
-  if (!skill.editable) throw new Error('Only your own skills can be changed in Prism. Edit this one in its folder.')
+  if (!skill.editable) throw new Error('Only your own skills can be changed in Relay. Edit this one in its folder.')
   return skill
 }
 
@@ -417,7 +417,7 @@ export const skillStore = {
     })
   },
 
-  /** Every skill Prism can see; project skills only for the given chat's folders. */
+  /** Every skill Relay can see; project skills only for the given chat's folders. */
   async list(chat?: Chat | null): Promise<SkillInfo[]> {
     const roots: [string, SkillSource][] = [[paths.skillsDir, 'personal']]
     if (settingsStore.get().skills.includeClaudeCode) roots.push([claudeRoot(), 'claude'])

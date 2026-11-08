@@ -115,7 +115,7 @@ export function keyRequired(
 
 /** Returns a sentence describing the first problem, or null when the draft can be saved. */
 export function validateDraft(d: ProviderDraft, def: ProviderDefinitionInfo | undefined): string | null {
-  if (!def) return `This version of Prism has no "${d.kind}" provider type.`
+  if (!def) return `This version of Relay has no "${d.kind}" provider type.`
   if (!d.name.trim()) return 'Give the provider a name.'
   const url = d.baseUrl.trim()
   if (def.baseUrlEditable) {

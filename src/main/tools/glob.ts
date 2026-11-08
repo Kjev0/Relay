@@ -107,7 +107,7 @@ export const globTool: Tool<GlobInput> = {
       for await (const item of stream as AsyncIterable<Entry>) {
         if (ctx.signal.aborted) break outer
         const file = path.resolve(item.path)
-        // brace patterns can still point fast-glob outside the folder; Prism's own data stays hidden
+        // brace patterns can still point fast-glob outside the folder; Relay's own data stays hidden
         if (!isInside(file, root) || isPrivate(file) || ignored.ignores(file)) continue
         found.set(file, item.stats?.mtimeMs ?? 0)
         if (++scanned >= MAX_SCAN) break outer

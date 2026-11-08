@@ -10,6 +10,11 @@
 //                            tail, only triggers when the estimate crosses
 //                            the configured threshold.
 //
+//   compactOnOverflow(...) — the runner calls this when the provider says the
+//                            context window is full (Settings > Agent >
+//                            Compact when the context is full). Also folds the
+//                            steps of the reply in progress into the summary.
+//
 //   compactChatNow(id)     — manual trigger from the context-meter popover.
 //                            Collapses the entire chat into one synthetic
 //                            summary message. Refuses while a run is active.
@@ -19,11 +24,11 @@
 // failure, compaction is a no-op: the conversation stays as it was.
 
 import { randomUUID } from 'node:crypto'
-import type { Chat, ID, UserMessage } from '@shared/types'
+import type { AssistantMessage, Chat, ID, UserMessage } from '@shared/types'
 import { chatStore } from '../chats'
-import { streamWithRetry } from '../providers/http'
+import { streamWithRetry, toProviderError } from '../providers/http'
 import { providerService } from '../providers/service'
-import type { ChatRequest, ProviderContext, ProviderDefinition } from '../providers/types'
+import { ProviderError, type ChatRequest, type ProviderContext, type ProviderDefinition } from '../providers/types'
 import { settingsStore } from '../settings'
 import { contextBreakdown } from './context-usage'
 import { toProviderMessages } from './history'
@@ -210,6 +215,60 @@ export async function compactChatNow(chatId: ID): Promise<{ chat: Chat; result: 
   }
 }
 
+/**
+ * Called by the runner when the provider says the context window is full.
+ * Folds the older history and the steps of the running reply before
+ * `foldBeforeStep` into one summary, leaving [summary, lastUser, reply]: the
+ * user's request stays verbatim and the reply's later steps keep their replay
+ * data. Returns null when there is nothing new to fold or the chat changed.
+ * Throws when the summary request fails.
+ */
+export async function compactOnOverflow(
+  chatId: ID,
+  target: CompactTarget,
+  definition: ProviderDefinition,
+  pctx: ProviderContext,
+  reply: AssistantMessage,
+  foldBeforeStep: number,
+  signal: AbortSignal
+): Promise<CompactResult | null> {
+  const chat = chatStore.get(chatId)
+  if (!chat) return null
+  const at = chat.messages.findIndex((m) => m.id === reply.id)
+  const lastUser = chat.messages[at - 1]
+  if (at < 1 || lastUser?.role !== 'user') return null
+  const older = chat.messages.slice(0, at - 1)
+  const foldsSteps = foldBeforeStep > (reply.compactedBeforeStep ?? 0)
+  // only an earlier summary before the request and no new steps: nothing left to shrink
+  if (!foldsSteps && older.every((m) => m.role === 'user' && m.compacted)) return null
+
+  const source: Chat = {
+    ...chat,
+    messages: foldsSteps
+      ? [...older, lastUser, { ...reply, status: 'done', blocks: reply.blocks.filter((b) => b.step < foldBeforeStep) }]
+      : older
+  }
+  const sized = await sizeChat(chatId)
+  const summary = await generateSummary(source, target, definition, pctx, signal)
+  if (!summary || signal.aborted) return null
+
+  const live = chatStore.get(chatId)
+  if (!live) return null
+  const i = live.messages.findIndex((m) => m.id === reply.id)
+  if (i !== at || live.messages[i - 1]?.id !== lastUser.id) return null
+  live.messages = [buildSyntheticSummary(summary, lastUser.createdAt - 1), lastUser, live.messages[i]]
+  if (foldsSteps) reply.compactedBeforeStep = foldBeforeStep
+  live.updatedAt = Date.now()
+  chatStore.save(live)
+
+  const window = sized?.window ?? 0
+  const after = roughTokenCount(summary) + (sized?.staticTokens ?? 0) + userTurnEstimate(lastUser)
+  return {
+    beforePercent: window ? 100 : 0,
+    afterPercent: window ? clampPercent((after / window) * 100) : 0
+  }
+}
+
 // Shared helpers ---------------------------------------------------------
 
 /**
@@ -218,6 +277,30 @@ export async function compactChatNow(chatId: ID): Promise<{ chat: Chat; result: 
  * propagate (manual path surfaces the error, auto path catches).
  */
 async function generateSummary(
+  chat: Chat,
+  target: CompactTarget,
+  definition: ProviderDefinition,
+  pctx: ProviderContext,
+  signal: AbortSignal
+): Promise<string> {
+  // The history being summarized can itself be too long for the window (that is
+  // why the overflow path runs): drop the oldest half until it fits.
+  let messages = chat.messages
+  for (;;) {
+    try {
+      return await summarizeOnce({ ...chat, messages }, target, definition, pctx, signal)
+    } catch (err) {
+      if (signal.aborted || toProviderError(err).kind !== 'context_length' || messages.length < 2) throw err
+      messages = messages.slice(Math.ceil(messages.length / 2))
+      // the conversation must open with a user turn
+      const first = messages.findIndex((m) => m.role === 'user')
+      if (first === -1) throw err
+      messages = messages.slice(first)
+    }
+  }
+}
+
+async function summarizeOnce(
   chat: Chat,
   target: CompactTarget,
   definition: ProviderDefinition,
@@ -253,7 +336,10 @@ async function generateSummary(
     if (signal.aborted) return ''
     if (ev.type === 'text') summary += ev.delta
     else if (ev.type === 'reasoning') reasoning += ev.delta
-    else if (ev.type === 'done') break
+    else if (ev.type === 'done') {
+      if (ev.stopReason === 'context_window') throw new ProviderError('The conversation is too long for this model.', 'context_length')
+      break
+    }
   }
   // A model that thought anyway (ignored /no_think) and used its whole budget on the reasoning
   // trace leaves `content` empty; its thinking is itself a usable recap, so fall back to it
@@ -263,8 +349,8 @@ async function generateSummary(
 
 /**
  * Rough-and-ready view of a chat's token footprint plus the window to measure
- * it against. Falls back to the model's typical window inferred from provider-
- * reported usage when the model entry has no `contextWindow` declared.
+ * it against. Prefers the provider's last reported count over the estimate;
+ * null when the model has no declared `contextWindow`.
  */
 async function sizeChat(
   chatId: ID
@@ -276,23 +362,31 @@ async function sizeChat(
     return null
   }
 
-  let window = breakdown.contextWindow ?? 0
-  if (!window || window < MIN_CONTEXT_WINDOW) {
-    // Infer from the last turn the provider actually reported, so a custom
-    // model id without a contextWindow still lets auto-compact fire when
-    // the chat gets large. ~25% headroom over the biggest input seen.
-    const reported = breakdown.lastTurn?.inputTokens ?? 0
-    if (reported > MIN_CONTEXT_WINDOW) {
-      window = Math.ceil(reported * 1.25)
-    } else {
-      // Nothing to infer from. Use a conservative floor so a plausible chat
-      // can still trip the threshold on local gateways with no metadata.
-      window = Math.max(FALLBACK_WINDOW, breakdown.estimated * 2)
-    }
-  }
+  // Without a declared window there is nothing to compare against. Guessing one
+  // from the last reported input (it used to be input x 1.25) made every chat
+  // look ~80% full and compacted with most of the window left; a real overflow
+  // is handled by compactOnOverflow instead.
+  const window = breakdown.contextWindow ?? 0
+  if (window < MIN_CONTEXT_WINDOW) return null
 
   const staticTokens = (breakdown.totals.system ?? 0) + (breakdown.totals.tools ?? 0)
-  return { estimated: breakdown.estimated, window, staticTokens }
+  const chat = chatStore.get(chatId)
+  const measured = chat ? measuredTokens(chat) : undefined
+  return { estimated: measured ?? breakdown.estimated, window, staticTokens }
+}
+
+/**
+ * What the provider last reported as occupying the window, plus a rough count
+ * of the user messages added since. Undefined when no reply has a measurement.
+ */
+export function measuredTokens(chat: Chat): number | undefined {
+  for (let i = chat.messages.length - 1; i >= 0; i--) {
+    const m = chat.messages[i]
+    if (m.role !== 'assistant' || !m.contextTokens) continue
+    const later = chat.messages.slice(i + 1).filter((x): x is UserMessage => x.role === 'user')
+    return m.contextTokens + later.reduce((n, u) => n + userTurnEstimate(u), 0)
+  }
+  return undefined
 }
 
 function buildSyntheticSummary(summary: string, createdAt: number): UserMessage {

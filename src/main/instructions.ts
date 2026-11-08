@@ -11,7 +11,7 @@ import { Emitter } from './util/emitter'
 // they can be thousands of lines, and every settings change is broadcast to the
 // renderer, so keeping them separate keeps those updates small. A plain file also
 // means they can be edited in any editor; the folder is watched so such edits
-// show up in Prism right away.
+// show up in Relay right away.
 
 let text = ''
 let updatedAt = 0

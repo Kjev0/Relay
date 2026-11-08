@@ -64,8 +64,10 @@ export const DEFAULT_SETTINGS: AppSettings = {
     },
     autoCompact: {
       enabled: true,
-      thresholdPercent: 80
-    }
+      thresholdPercent: 80,
+      onOverflow: true
+    },
+    notifications: true
   },
   defaultFolders: [],
   recentFolders: [],
@@ -225,7 +227,8 @@ function mergeAutoCompact(prev: AutoCompactSettings, raw: unknown): AutoCompactS
       'thresholdPercent',
       prev.thresholdPercent,
       num(MIN_AUTO_COMPACT_PERCENT, MAX_AUTO_COMPACT_PERCENT, true)
-    )
+    ),
+    onOverflow: field(p, 'onOverflow', prev.onOverflow, bool)
   }
 }
 
@@ -250,7 +253,8 @@ function mergeAgent(prev: AgentSettings, raw: unknown): AgentSettings {
     useCustomSystemPrompt: field(p, 'useCustomSystemPrompt', prev.useCustomSystemPrompt, bool),
     ultracode: mergeUltracode(prev.ultracode, p.ultracode),
     autoContinue: mergeAutoContinue(prev.autoContinue, p.autoContinue),
-    autoCompact: mergeAutoCompact(prev.autoCompact, p.autoCompact)
+    autoCompact: mergeAutoCompact(prev.autoCompact, p.autoCompact),
+    notifications: field(p, 'notifications', prev.notifications, bool)
   }
   const temperature = optional(p, 'temperature', prev.temperature, num(0, 2))
   if (temperature !== undefined) next.temperature = temperature

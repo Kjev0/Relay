@@ -116,7 +116,7 @@ export async function allowedRoots(ctx: ToolContext): Promise<AllowedRoots> {
 let dataRoot: string | null | undefined
 
 /**
- * Prism's data folder (userData), canonicalized the same way as tool paths, or
+ * Relay's data folder (userData), canonicalized the same way as tool paths, or
  * null outside Electron. Computed once: it does not move while the app runs.
  */
 export function appDataRoot(): string | null {
@@ -140,7 +140,7 @@ export function appDataRoot(): string | null {
 
 /**
  * Returns a test for walked paths (glob, grep, list_dir, which do not resolve
- * each file): true for Prism's own data (other chats, keys, provider settings),
+ * each file): true for Relay's own data (other chats, keys, provider settings),
  * except this chat's scratchpad and attachment copies.
  */
 export async function privateDataFilter(ctx: ToolContext): Promise<(abs: string) => boolean> {
@@ -156,7 +156,7 @@ export async function privateDataFilter(ctx: ToolContext): Promise<(abs: string)
  * Relative paths resolve against the primary workspace folder. Allowed:
  * workspace folders and the scratchpad (read and write), attached files and
  * the folders of this chat's skills (read).
- * Prism's data folder stays off limits even when a workspace folder contains it.
+ * Relay's data folder stays off limits even when a workspace folder contains it.
  * Throws ToolError with a message the model can act on.
  */
 export async function resolvePath(p: string, ctx: ToolContext, intent: 'read' | 'write'): Promise<string> {
@@ -175,7 +175,7 @@ export async function resolvePath(p: string, ctx: ToolContext, intent: 'read' | 
 
   if (isInside(real, roots.scratchpad)) {
     const rel = path.relative(roots.scratchpad, real).split(path.sep).join('/')
-    if (rel && isInternal(rel)) throw new ToolError(`${real} is a file Prism uses to manage the scratchpad. Leave it alone.`)
+    if (rel && isInternal(rel)) throw new ToolError(`${real} is a file Relay uses to manage the scratchpad. Leave it alone.`)
     return real
   }
 
@@ -186,13 +186,13 @@ export async function resolvePath(p: string, ctx: ToolContext, intent: 'read' | 
 
   // skill folders are readable so their reference files can be opened; writes
   // fall through to the normal rules (a project skill inside a workspace folder
-  // is editable like any project file, a personal one in Prism's data is not)
+  // is editable like any project file, a personal one in Relay's data is not)
   if (intent === 'read' && roots.skills.some((root) => isInside(real, root))) return real
 
   const data = appDataRoot()
   if (data && isInside(real, data)) {
     throw new ToolError(
-      `${abs} is inside Prism's own data folder (${data}), which holds other chats and settings. Tools cannot use it.`
+      `${abs} is inside Relay's own data folder (${data}), which holds other chats and settings. Tools cannot use it.`
     )
   }
 
@@ -333,7 +333,7 @@ export function isProtectedPath(abs: string): boolean {
   return isInsideAppData(abs)
 }
 
-/** Prism's own data (settings, keys, chats) is protected; the scratchpads inside it are not. */
+/** Relay's own data (settings, keys, chats) is protected; the scratchpads inside it are not. */
 function isInsideAppData(abs: string): boolean {
   // canonical, like the paths it is compared with: a junctioned or redirected profile must not disable this
   const root = appDataRoot()

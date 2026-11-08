@@ -1,4 +1,4 @@
-// Bundles src/cli/index.ts into out/cli/prism.js — one CommonJS file that runs
+// Bundles src/cli/index.ts into out/cli/relay.js — one CommonJS file that runs
 // on plain node, no Electron, no install step.
 //
 // The only trick is the 'electron' alias: every module under src/main imports
@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
-const outfile = join(root, 'out', 'cli', 'prism.js')
+const outfile = join(root, 'out', 'cli', 'relay.js')
 
 mkdirSync(dirname(outfile), { recursive: true })
 
@@ -50,7 +50,7 @@ await build({
   // a single dependency-free file; no minify so stack traces stay readable
   minify: false,
   banner: {
-    js: `#!/usr/bin/env node\n/* prism ${pkg.version} — the Prism agent loop in a terminal. Built ${new Date().toISOString().slice(0, 10)}. */`
+    js: `#!/usr/bin/env node\n/* relay ${pkg.version} — the Relay agent loop in a terminal. Built ${new Date().toISOString().slice(0, 10)}. */`
   }
 })
 

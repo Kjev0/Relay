@@ -198,7 +198,7 @@ function mergeModels(existing: ModelInfo[], fetched: ModelInfo[]): ModelInfo[] {
     // what the provider now advertises. shortcut: no user-override flag, so an explicit refresh
     // also resets a hand-edited limit to the server's; add a flag if that bites.
     const kept = Object.fromEntries(
-      Object.entries(old).filter(([k, v]) => v !== undefined && (f as Record<string, unknown>)[k] === undefined)
+      Object.entries(old).filter(([k, v]) => v !== undefined && (f as unknown as Record<string, unknown>)[k] === undefined)
     ) as Partial<ModelInfo>
     return { ...f, ...kept }
   })
@@ -207,7 +207,7 @@ function mergeModels(existing: ModelInfo[], fetched: ModelInfo[]): ModelInfo[] {
 function persist(): Promise<void> {
   if (readFailed) {
     return Promise.reject(
-      new Error('Prism could not read its saved providers at startup, so it will not overwrite them. Restart Prism and try again.')
+      new Error('Relay could not read its saved providers at startup, so it will not overwrite them. Restart Relay and try again.')
     )
   }
   return writeJson(paths.providers, configs)
@@ -223,7 +223,7 @@ function emit(): void {
 
 function resolveConfig(config: ProviderConfig, requireKey: boolean): { definition: ProviderDefinition; ctx: ProviderContext } {
   const definition = getProvider(config.kind)
-  if (!definition) throw new Error(`"${config.name}" uses a provider type this version of Prism does not have (${config.kind}).`)
+  if (!definition) throw new Error(`"${config.name}" uses a provider type this version of Relay does not have (${config.kind}).`)
   const apiKey = keyStore.get(config.id)
   if (requireKey && !apiKey && keyRequired(config, definition)) {
     throw new Error(`"${config.name}" has no API key. Add one in Settings > Providers.`)

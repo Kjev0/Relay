@@ -269,7 +269,7 @@ export const grepTool: Tool<GrepInput> = {
       for await (const item of stream as AsyncIterable<Entry>) {
         if (ctx.signal.aborted) break outer
         const file = path.resolve(item.path)
-        // brace patterns such as {/etc/*,x} can point fast-glob outside cwd; Prism's own data stays hidden
+        // brace patterns such as {/etc/*,x} can point fast-glob outside cwd; Relay's own data stays hidden
         if (!isInside(file, root) || isPrivate(file) || ignored.ignores(file)) continue
         if ((item.stats?.size ?? 0) > MAX_FILE_BYTES) continue
         files.push(file)

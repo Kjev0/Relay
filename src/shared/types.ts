@@ -275,6 +275,13 @@ export interface AssistantMessage {
    */
   stopReason?: AssistantStopReason
   usage?: Usage
+  /**
+   * Tokens the last model step occupied in the context window (prompt, cache and output), as the
+   * provider reported them. usage sums every step, so it cannot say how full the window is.
+   */
+  contextTokens?: number
+  /** Set by overflow compaction mid-reply: earlier steps are in the summary message and are not sent again. */
+  compactedBeforeStep?: number
 }
 
 export type AssistantStopReason = 'max_steps' | 'max_tokens' | 'refusal' | 'denied'
@@ -415,6 +422,8 @@ export interface AgentSettings {
   autoContinue: AutoContinueSettings
   /** Auto-compact: summarize older messages when the estimated prompt crosses a fraction of the model's context window. */
   autoCompact: AutoCompactSettings
+  /** Desktop notification when a reply finishes, fails, is declined or needs approval while the window is in the background. */
+  notifications: boolean
 }
 
 /**
@@ -434,6 +443,12 @@ export interface AutoCompactSettings {
    * before the next model call. Stored as an integer so sliders round cleanly.
    */
   thresholdPercent: number
+  /**
+   * When the provider answers that the context window is full, summarize the
+   * conversation (including the reply in progress) and retry instead of failing.
+   * Independent of `enabled`.
+   */
+  onOverflow: boolean
 }
 
 /** Bounds for the auto-compact trigger slider. */
@@ -460,7 +475,7 @@ export interface UltracodeSettings {
    */
   mode: 'workflows' | 'branches' | 'both'
   /**
-   * default: each helper uses Prism's built-in system prompt.
+   * default: each helper uses Relay's built-in system prompt.
    * global: each helper gets instructions.md (optionally replacing its prompt).
    * specific: each helper gets the per-model system prompt saved for its chosen
    *   model (Settings > Agent > Specific models). A model without its own entry
@@ -610,13 +625,13 @@ export const MAX_MODEL_PROMPT_CHARS = 1_000_000
 /** Highest step limit; an AgentSettings.maxSteps above it means the run has no step limit. */
 export const MAX_STEPS_LIMIT = 10_000
 
-/** Longest custom instructions or SKILL.md Prism accepts, in characters. */
+/** Longest custom instructions or SKILL.md Relay accepts, in characters. */
 export const MAX_INSTRUCTIONS_CHARS = 1_000_000
 
 // Skills
 
 /**
- * Where a skill was found: your own skills in Prism's data folder, Claude
+ * Where a skill was found: your own skills in Relay's data folder, Claude
  * Code's personal skills (~/.claude/skills), or a workspace folder of the chat
  * (.prism/skills or .claude/skills).
  */
@@ -631,7 +646,7 @@ export interface SkillInfo {
   /** Absolute folder of the skill (contains SKILL.md). */
   dir: string
   enabled: boolean
-  /** Only personal skills can be edited, renamed or deleted inside Prism. */
+  /** Only personal skills can be edited, renamed or deleted inside Relay. */
   editable: boolean
   /** Another enabled skill with the same name wins (personal, then project, then Claude Code). */
   shadowed?: boolean

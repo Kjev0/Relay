@@ -1,4 +1,4 @@
-// prism — the Prism agent loop in a terminal.
+// relay — the Relay agent loop in a terminal.
 //
 // Nothing here reimplements the agent. The main process modules do the work and
 // this file only boots them without Electron (see electron-shim.ts), chooses a
@@ -109,7 +109,7 @@ class Cli {
   private resolveProvider(): { config: ReturnType<typeof providerService.list>[number] } {
     const settings = settingsStore.get()
     const list = providerService.list()
-    if (!list.length) throw new Error(`No providers are configured. Add one in the Prism app (${paths.providers}).`)
+    if (!list.length) throw new Error(`No providers are configured. Add one in the Relay app (${paths.providers}).`)
 
     let config = this.opts.provider
       ? list.find((c) => c.id === this.opts.provider || c.name.toLowerCase() === this.opts.provider!.toLowerCase())
@@ -119,7 +119,7 @@ class Cli {
     }
     if (!config) config = list.find((c) => c.id === settings.defaultProviderId)
     if (!config || !config.enabled) config = list.find((c) => c.enabled)
-    if (!config) throw new Error('Every configured provider is turned off. Turn one on in the Prism app.')
+    if (!config) throw new Error('Every configured provider is turned off. Turn one on in the Relay app.')
     return { config }
   }
 
@@ -130,7 +130,7 @@ class Cli {
     const preferred = config.models.find((m) => PREFERRED_MODEL.test(m.id))
     if (preferred) return preferred.id
     const first = config.models[0]
-    if (!first) throw new Error(`"${config.name}" has no models. Add one in the Prism app, or pass --model.`)
+    if (!first) throw new Error(`"${config.name}" has no models. Add one in the Relay app, or pass --model.`)
     return first.id
   }
 
@@ -245,7 +245,7 @@ class Cli {
   private banner(session: Session, settings: AppSettings): void {
     const folderList = session.chat.folders.map((f) => basename(f) || f).join(', ') || 'none'
     const lines = [
-      `${paint('prism', 'bold', this.color)} ${paint(VERSION, 'grey', this.color)} ${paint('/help for commands', 'grey', this.color)}`,
+      `${paint('relay', 'bold', this.color)} ${paint(VERSION, 'grey', this.color)} ${paint('/help for commands', 'grey', this.color)}`,
       `${paint('model', 'grey', this.color)}    ${session.model} ${paint(`(${this.providerName(session.providerId)})`, 'grey', this.color)}`,
       `${paint('folders', 'grey', this.color)}  ${folderList}`,
       `${paint('mode', 'grey', this.color)}     ${session.chat.permissionMode} ${paint(`· effort ${settings.agent.effort}`, 'grey', this.color)} ${paint(`· chat ${session.chat.id.slice(0, 8)}`, 'grey', this.color)}`,
@@ -388,7 +388,7 @@ class Cli {
     const list = providerService.list()
     const found = list.find((c) => c.id === name || c.name.toLowerCase() === name.toLowerCase())
     if (!found) throw new Error(`No provider named "${name}". Try --list-providers.`)
-    if (!found.enabled) throw new Error(`"${found.name}" is turned off in the Prism app.`)
+    if (!found.enabled) throw new Error(`"${found.name}" is turned off in the Relay app.`)
     return found
   }
 

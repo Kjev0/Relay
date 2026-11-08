@@ -1,7 +1,8 @@
-// Settings > About: version, where Prism keeps its files, how to extend it, and the keyboard shortcuts.
+// Settings > About: version, where Relay keeps its files, how to extend it, and the keyboard shortcuts.
 
 import type { WindowState } from '@shared/types'
 import { useApp } from '../../store/app'
+import { Logo } from '../shell/Logo'
 import { Kbd } from '../ui'
 import { Section, SettingsPage } from './controls'
 
@@ -9,9 +10,10 @@ import { Section, SettingsPage } from './controls'
 export const APP_VERSION = '0.1.0'
 
 function dataFolder(platform: WindowState['platform']): string {
-  if (platform === 'darwin') return '~/Library/Application Support/Prism'
-  if (platform === 'linux') return '~/.config/Prism'
-  return '%APPDATA%\\Prism'
+  if (platform === 'darwin') return '~/Library/Application Support/Relay'
+  if (platform === 'linux') return '~/.config/Relay'
+  // installs from before the rename keep using the old folder (main/index.ts)
+  return '%APPDATA%\\Relay (or %APPDATA%\\Prism if you used it before the rename)'
 }
 
 const FILES: { name: string; what: string }[] = [
@@ -37,7 +39,8 @@ export function AboutPane() {
   return (
     <SettingsPage title="About" scrollKey="about">
       <div className="set-about">
-        <div className="set-about__name">Prism</div>
+        <Logo size={48} />
+        <div className="set-about__name">Relay</div>
         <div className="set-about__version t-meta">Version {APP_VERSION}</div>
         <p className="set-about__blurb">
           A desktop workspace for AI models that can read and change the files in folders you choose. Bring your own providers,
@@ -47,7 +50,7 @@ export function AboutPane() {
 
       <Section
         title="Your data"
-        description="Prism stores chats, settings and keys in this folder on your computer. Messages, attachments and the files the AI reads are sent to the provider you choose."
+        description="Relay stores chats, settings and keys in this folder on your computer. Messages, attachments and the files the AI reads are sent to the provider you choose."
       >
         <p className="set-path mono selectable">{dataFolder(platform)}</p>
         <dl className="set-table">
@@ -62,7 +65,7 @@ export function AboutPane() {
 
       <Section title="Adding providers and tools">
         <p className="set-about__text">
-          A service that speaks an API Prism already knows needs one preset entry in{' '}
+          A service that speaks an API Relay already knows needs one preset entry in{' '}
           <code className="set-code">src/main/providers/presets.ts</code>. New API types and new agent tools are described in{' '}
           <code className="set-code">docs/EXTENDING.md</code>.
         </p>

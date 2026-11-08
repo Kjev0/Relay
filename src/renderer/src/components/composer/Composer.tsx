@@ -214,7 +214,7 @@ export function Composer() {
               className="composer__field"
               textareaClassName={cx('composer__input', ghost && 'is-sending')}
               aria-label="Message"
-              placeholder={busy ? 'Working… type your next message and it will queue.' : 'Ask Prism to read, change or explain your code'}
+              placeholder={busy ? 'Working… type your next message and it will queue.' : 'Ask Relay to read, change or explain your code'}
               rows={1}
               value={draft.text}
               role="combobox"

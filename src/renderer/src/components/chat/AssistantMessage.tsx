@@ -3,7 +3,7 @@
 // arriving; a one-line note says why a reply ended early; the footer (copy, model, tokens) shows on hover.
 
 import { memo, useEffect, useMemo, useState } from 'react'
-import { Ban, ChevronRight, CirclePause, CircleStop, Copy, Check, Hand, RotateCw, TriangleAlert, type LucideIcon } from 'lucide-react'
+import { Ban, ChevronRight, CirclePause, CircleStop, Copy, Check, Hand, Play, RotateCw, TriangleAlert, type LucideIcon } from 'lucide-react'
 import type { AssistantMessage as AssistantMsg, AssistantStopReason, Block } from '@shared/types'
 import { formatDateTime, formatNumber, formatTime, formatTokens } from '../../lib/format'
 import { useApp } from '../../store/app'
@@ -77,6 +77,18 @@ const STOP_NOTES: Record<AssistantStopReason, StopNoteText> = {
   denied: { icon: Hand, text: 'Stopped because you denied a tool call.' }
 }
 const STOPPED: StopNoteText = { icon: CircleStop, text: 'Stopped' }
+
+// shortcut: a phrase match on how the reply opens, so it misses declines worded some other way
+const DECLINE_RE =
+  /^\s*(?:i'?m sorry,? but |sorry,? (?:but )?|i apologi[sz]e,? but |unfortunately,? )?i(?:'m| am) (?:not able|unable) to\b|^\s*(?:i'?m sorry,? but |sorry,? (?:but )?|i apologi[sz]e,? but |unfortunately,? )?i (?:can'?t|cannot|can not|won'?t|will not|must decline|have to decline|don'?t feel comfortable)\b/i
+
+/** The model refused: a refusal stop, or a reply whose text opens with a decline. */
+function declined(message: AssistantMsg): boolean {
+  if (message.status !== 'done') return false
+  if (message.stopReason === 'refusal') return true
+  const first = message.blocks.find((b): b is Extract<Block, { type: 'text' }> => b.type === 'text' && !!b.text.trim())
+  return !!first && DECLINE_RE.test(first.text.replace(/[‘’]/g, "'"))
+}
 
 /** Why the reply ended early: the user's stop, or a stopReason main recorded on a finished reply. */
 function StopNote({ message }: { message: AssistantMsg }) {
@@ -182,10 +194,12 @@ export interface AssistantMessageProps {
   message: AssistantMsg
   folders: string[]
   isLast: boolean
+  /** False for the reply to the chat's first message, which gets no Continue button. */
+  afterFirstPrompt: boolean
   busy: boolean
 }
 
-export const AssistantMessage = memo(function AssistantMessage({ message, folders, isLast, busy }: AssistantMessageProps) {
+export const AssistantMessage = memo(function AssistantMessage({ message, folders, isLast, afterFirstPrompt, busy }: AssistantMessageProps) {
   const streaming = message.status === 'streaming'
   const groups = useMemo(() => groupBlocks(message.blocks), [message.blocks])
   const last = message.blocks[message.blocks.length - 1]
@@ -214,6 +228,13 @@ export const AssistantMessage = memo(function AssistantMessage({ message, folder
       {idle && <WorkingPlaceholder />}
       {message.status === 'error' && <ErrorPanel error={message.error} canRetry={isLast} busy={busy} />}
       <StopNote message={message} />
+      {isLast && afterFirstPrompt && declined(message) && (
+        <div className="msg__continue">
+          <Button size="sm" icon={Play} disabled={busy} onClick={() => void useApp.getState().sendText('Continue.')}>
+            Continue
+          </Button>
+        </div>
+      )}
       {!streaming && <Footer message={message} isLast={isLast} busy={busy} />}
     </article>
   )

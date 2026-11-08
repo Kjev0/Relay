@@ -68,7 +68,7 @@ function label(tool: Tool, input: Record<string, unknown>): string {
 
 function blockedReason(tool: Tool, input: Record<string, unknown>): string {
   return (
-    `Prism blocked ${label(tool, input)} because it is not allowed for this input. ` +
+    `Relay blocked ${label(tool, input)} because it is not allowed for this input. ` +
     'Do not retry it; find another way or ask the user to do it themselves.'
   )
 }

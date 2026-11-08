@@ -36,7 +36,7 @@ type Handler = (...args: unknown[]) => unknown
 
 function handle(channel: string, fn: Handler): void {
   ipcMain.handle(channel, (event: IpcMainInvokeEvent, ...args: unknown[]) => {
-    if (!isTrustedSender(event)) throw new Error('Request blocked: it did not come from the Prism window.')
+    if (!isTrustedSender(event)) throw new Error('Request blocked: it did not come from the Relay window.')
     return fn(...args)
   })
 }

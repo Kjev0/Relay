@@ -92,7 +92,7 @@ function normalize(raw: unknown): Record<string, StoredKey> {
 
 async function persist(): Promise<void> {
   if (readFailed) {
-    throw new Error('Prism could not read its saved API keys at startup, so it will not overwrite them. Restart Prism and try again.')
+    throw new Error('Relay could not read its saved API keys at startup, so it will not overwrite them. Restart Relay and try again.')
   }
   const data: KeyFile = { version: 1, keys: stored }
   await writeJson(paths.keys, data)

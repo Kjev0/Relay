@@ -20,7 +20,7 @@ export interface TextFileEditorProps {
   allowImport?: boolean
   /** Shown over an empty document. */
   placeholderHint?: string
-  /** View only: no edits, no Save (files of skills that live outside Prism). */
+  /** View only: no edits, no Save (files of skills that live outside Relay). */
   readOnly?: boolean
   /** Why the file is read only, shown in the status bar. */
   readOnlyReason?: string

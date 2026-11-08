@@ -1,4 +1,6 @@
 import { app, BrowserWindow, dialog, Menu } from 'electron'
+import { existsSync } from 'node:fs'
+import { join } from 'node:path'
 import { agentRunner } from './agent/runner'
 import { chatStore } from './chats'
 import { instructionStore } from './instructions'
@@ -12,7 +14,13 @@ import { killLingeringCommands } from './tools/run-command'
 import { applyAppearance, createMainWindow, flushWindowState, flushWindowStateSync, getMainWindow } from './window'
 import { workflowStore } from './workflows'
 
+// Kept from when the app was called Prism: changing it would install as a separate app.
 const APP_ID = 'dev.prism.ide'
+
+// The rename to Relay moved the default data folder; chats store absolute attachment
+// paths inside it, so an existing Prism folder stays in use (the CLI does the same).
+const legacyData = join(app.getPath('appData'), 'Prism')
+if (existsSync(legacyData)) app.setPath('userData', legacyData)
 // Longest we hold up quitting while runs stop and chats reach the disk.
 const QUIT_TIMEOUT_MS = 4000
 // Part of that for stopped runs to record what their last tool call really did.
@@ -78,7 +86,7 @@ function reportStartupFailure(err: unknown): void {
   }
   const reason = err instanceof Error ? err.message : String(err)
   dialog.showErrorBox(
-    'Prism could not start',
+    'Relay could not start',
     `${reason}${dataDir ? `\n\nPrism keeps its settings and chats in ${dataDir}. Check that this folder is readable and not locked by another program.` : ''}`
   )
 }

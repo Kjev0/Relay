@@ -128,8 +128,12 @@
   gap: 4px;
   min-width: 0;
 }
-.titlebar__wordmark {
+.titlebar__logo {
+  flex: none;
   margin-left: 4px;
+}
+.titlebar__wordmark {
+  margin-left: 6px;
   font: 650 16px / 1 var(--font-display);
   letter-spacing: -0.02em;
   color: var(--text-1);

@@ -155,7 +155,15 @@ function Transcript({ chat, busy }: { chat: Chat; busy: boolean }) {
                 animate={!initialIds.has(m.id)}
               />
             ) : (
-              <AssistantMessage key={m.id} message={m} folders={chat.folders} isLast={i === chat.messages.length - 1} busy={busy} />
+              <AssistantMessage
+                key={m.id}
+                message={m}
+                folders={chat.folders}
+                isLast={i === chat.messages.length - 1}
+                // not on the reply to the chat's first message
+                afterFirstPrompt={chat.messages.slice(0, i).filter((x) => x.role === 'user').length > 1}
+                busy={busy}
+              />
             )
           )}
         </div>

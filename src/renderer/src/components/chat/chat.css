@@ -436,6 +436,9 @@
   flex: none;
   margin-top: 1px;
 }
+.msg__continue {
+  display: flex;
+}
 
 .msg-error {
   display: flex;

@@ -64,7 +64,7 @@ export function AppearancePane() {
                 description={
                   a.glassMaterial === 'mica'
                     ? 'Mica tints with your wallpaper only. Calmer, and lighter on the battery. Windows 11 only.'
-                    : 'Acrylic blurs the windows behind Prism. Windows 11 only.'
+                    : 'Acrylic blurs the windows behind Relay. Windows 11 only.'
                 }
               >
                 <Segmented
@@ -190,7 +190,7 @@ export function AppearancePane() {
       </Section>
 
       <Section title="Motion and performance">
-        <Field label="Animated background" description="The aurora drifts slowly. It pauses while Prism is in the background." htmlFor={ids.anim}>
+        <Field label="Animated background" description="The aurora drifts slowly. It pauses while Relay is in the background." htmlFor={ids.anim}>
           <Switch id={ids.anim} checked={a.animatedBackground} onChange={(animatedBackground) => set({ animatedBackground })} />
         </Field>
         <Field

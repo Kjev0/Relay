@@ -87,7 +87,7 @@ async function walk(
     lines.push(`${indent}(cannot open: ${(err as NodeJS.ErrnoException).code ?? 'error'})`)
     return
   }
-  // Prism's own data folder (other chats, keys) is not listed, even inside a workspace folder
+  // Relay's own data folder (other chats, keys) is not listed, even inside a workspace folder
   entries = entries.filter((e) => !state.isPrivate(path.join(dir, e.name)))
   entries.sort(byKindThenName)
   // nothing past the entry budget is printed, so don't stat it

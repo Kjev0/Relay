@@ -81,7 +81,9 @@ export function AgentPane() {
     timeout: useId(),
     web: useId(),
     compact: useId(),
-    compactPct: useId()
+    compactPct: useId(),
+    overflow: useId(),
+    notify: useId()
   }
   const ag = settings?.agent
 
@@ -249,7 +251,7 @@ export function AgentPane() {
         </Field>
         <Field
           label="Max steps per message"
-          description={`Model calls in one run. At the limit Prism stops, and "continue" picks it up. Leave empty or go above ${MAX_STEPS_LIMIT.toLocaleString()} for no limit.`}
+          description={`Model calls in one run. At the limit Relay stops, and "continue" picks it up. Leave empty or go above ${MAX_STEPS_LIMIT.toLocaleString()} for no limit.`}
           htmlFor={ids.steps}
         >
           <NumberInput
@@ -318,7 +320,7 @@ export function AgentPane() {
 
       <Section
         title="Server errors"
-        description="When a request fails on the provider's side (overloaded, timeout, 5xx), Prism can send a short follow-up message so the run resumes instead of leaving you to type it."
+        description="When a request fails on the provider's side (overloaded, timeout, 5xx), Relay can send a short follow-up message so the run resumes instead of leaving you to type it."
       >
         <Field
           label="Auto-continue on server error"
@@ -349,7 +351,7 @@ export function AgentPane() {
 
       <Section
         title="Context compaction"
-        description="Before a new user turn runs, if the estimated prompt crosses the threshold on the model's context window, Prism asks the model to summarize older messages and continues on the smaller conversation. The current user message and the running reply are never touched. You can also compact any chat on demand from the context-usage popover next to the composer."
+        description="Before a new user turn runs, if the estimated prompt crosses the threshold on the model's context window, Relay asks the model to summarize older messages and continues on the smaller conversation. The current user message and the running reply are never touched. You can also compact any chat on demand from the context-usage popover next to the composer."
       >
         <Field
           label="Auto-compact the conversation"
@@ -364,7 +366,7 @@ export function AgentPane() {
         </Field>
         <Field
           label="Trigger threshold"
-          description={`Compact when the estimate reaches this percent of the model's context window. ${MIN_AUTO_COMPACT_PERCENT}–${MAX_AUTO_COMPACT_PERCENT}%. For models without a declared window, Prism infers one from the provider's last reported input size.`}
+          description={`Compact when the estimate reaches this percent of the model's context window. ${MIN_AUTO_COMPACT_PERCENT}–${MAX_AUTO_COMPACT_PERCENT}%. Uses the provider's last reported token count when there is one. Models without a declared window skip this; the overflow switch below covers them.`}
           htmlFor={ids.compactPct}
         >
           <NumberInput
@@ -378,11 +380,32 @@ export function AgentPane() {
             onCommit={(v) => v !== undefined && setAgent({ autoCompact: { thresholdPercent: v } })}
           />
         </Field>
-        {!ag.autoCompact.enabled && (
+        <Field
+          label="Compact when the context is full"
+          description="When the provider answers that the context window is full, summarize the conversation (including the reply in progress) and retry instead of stopping with an error. Works without a declared context window."
+          htmlFor={ids.overflow}
+        >
+          <Switch
+            id={ids.overflow}
+            checked={ag.autoCompact.onOverflow}
+            onChange={(onOverflow) => setAgent({ autoCompact: { onOverflow } })}
+          />
+        </Field>
+        {!ag.autoCompact.enabled && !ag.autoCompact.onOverflow && (
           <Note tone="warning">
             With auto-compact off, long chats will keep growing until the provider rejects the next request with a context-length error. Start a new chat, edit an earlier message, or press Compact now in the context-usage popover to shorten the history manually.
           </Note>
         )}
+      </Section>
+
+      <Section title="Notifications">
+        <Field
+          label="Desktop notifications"
+          description="While Relay is in the background, show a notification when a reply finishes, fails, is declined or needs your approval. Clicking it opens the chat."
+          htmlFor={ids.notify}
+        >
+          <Switch id={ids.notify} checked={ag.notifications} onChange={(notifications) => setAgent({ notifications })} />
+        </Field>
       </Section>
     </SettingsPage>
   )

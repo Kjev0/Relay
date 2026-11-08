@@ -15,7 +15,7 @@ import {
 } from './util'
 
 // The scratchpad is the AI's private folder for this chat (plans, notes,
-// intermediate results, long command output). It lives in Prism's user data,
+// intermediate results, long command output). It lives in Relay's user data,
 // never in the user's project, and the user sees it in the Scratchpad panel.
 // None of these tools ask for approval in any mode.
 

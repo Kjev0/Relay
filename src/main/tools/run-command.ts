@@ -218,7 +218,7 @@ function orphanedDescendants(tree: Tree): Promise<number[]> {
   })
 }
 
-/** End what finished commands left running in the background (called when Prism quits). */
+/** End what finished commands left running in the background (called when Relay quits). */
 export async function killLingeringCommands(): Promise<void> {
   const trees = [...lingering]
   lingering.clear()
@@ -367,7 +367,7 @@ function gitReadOnly(args: string[]): boolean {
   }
 }
 
-/** A folder that holds Prism's data folder: a recursive read from there would reach other chats and keys. */
+/** A folder that holds Relay's data folder: a recursive read from there would reach other chats and keys. */
 function containsAppData(dir: string): boolean {
   const data = appDataRoot()
   return !!data && isInside(data, dir)
@@ -417,7 +417,7 @@ async function readOnlyKind(command: string, cwd: string, ctx: ToolContext): Pro
   if (VERSION_TOOLS.has(name) && args.length === 1 && ['--version', '-v', '-V', 'version', '-version'].includes(args[0])) {
     return 'version'
   }
-  // rg, grep -r, ls -R and git status started above Prism's data folder would read other chats
+  // rg, grep -r, ls -R and git status started above Relay's data folder would read other chats
   if (containsAppData(cwd)) return null
   if (name === 'git') return gitReadOnly(args) && (await argsStayInside(args.slice(1), cwd, ctx)) ? 'git' : null
   if (name === 'npm' && ['ls', 'list'].includes(args[0] ?? '')) return (await argsStayInside(args.slice(1), cwd, ctx)) ? 'other' : null
@@ -437,7 +437,7 @@ async function autoApprovedKind(command: string, where: WorkingFolder, ctx: Tool
   return readOnlyKind(command, where.cwd, ctx)
 }
 
-/** An empty folder only Prism writes to (stray files are cleared first). */
+/** An empty folder only Relay writes to (stray files are cleared first). */
 async function emptyDir(name: string): Promise<string> {
   const dir = paths.emptyDir(name)
   await fs.mkdir(dir, { recursive: true })

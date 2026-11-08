@@ -424,7 +424,7 @@ export function createMainWindow(): BrowserWindow {
     minWidth: MIN_WIDTH,
     minHeight: MIN_HEIGHT,
     show: false,
-    title: 'Prism',
+    title: 'Relay',
     ...platformOptions(base, accent),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
@@ -505,9 +505,9 @@ function recoverFromCrash(win: BrowserWindow, crashes: number[]): void {
   void dialog
     .showMessageBox(win, {
       type: 'error',
-      title: 'Prism',
-      message: 'The Prism window keeps crashing.',
-      detail: 'Your chats are saved. Reload the window to try again, or quit Prism.',
+      title: 'Relay',
+      message: 'The Relay window keeps crashing.',
+      detail: 'Your chats are saved. Reload the window to try again, or quit Relay.',
       buttons: ['Reload', 'Quit'],
       defaultId: 0,
       cancelId: 1,

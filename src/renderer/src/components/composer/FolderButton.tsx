@@ -31,7 +31,7 @@ export function FolderButton() {
         ref={pop.anchorRef}
         icon={Folder}
         label={folders.length ? `Folders, ${folders.length} added` : 'Folders, none added'}
-        tooltip="Folders Prism can work in"
+        tooltip="Folders Relay can work in"
         badge={folders.length}
         className="composer-tool glass glass--3"
         aria-haspopup="dialog"
@@ -56,7 +56,7 @@ export function FolderButton() {
         {folders.length > 0 && (
           <p className="composer-folders__hint t-meta">
             {hasChat
-              ? 'Prism reads and changes files only inside these folders. Commands run in the first one.'
+              ? 'Relay reads and changes files only inside these folders. Commands run in the first one.'
               : 'New chats start with these folders.'}
           </p>
         )}
@@ -87,7 +87,7 @@ export function FolderButton() {
             })}
           </ul>
         ) : (
-          <p className="composer-folders__empty">No folders yet. Add one so Prism can read and change your files.</p>
+          <p className="composer-folders__empty">No folders yet. Add one so Relay can read and change your files.</p>
         )}
 
         <Button variant="ghost" icon={FolderPlus} block className="composer-folders__add" onClick={() => void s().addFolders()}>

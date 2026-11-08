@@ -1,4 +1,4 @@
-# Extending Prism
+# Extending Relay
 
 Providers, presets and tools are plain lists in the main process. Adding one means writing one file and adding one line to a list; the settings form, the model menu, the agent loop and the tool cards pick it up from there. Run `npm run typecheck` after any change.
 
@@ -10,7 +10,7 @@ Providers, presets and tools are plain lists in the main process. Adding one mea
 
 ## Add a provider kind
 
-A provider kind is one implementation of a wire protocol. Prism ships five: `anthropic`, `openai` (Responses API), `gemini`, `ollama` and `openai-compatible` (Chat Completions). Write a new kind only when a service speaks none of these. If it speaks Chat Completions, add a preset instead.
+A provider kind is one implementation of a wire protocol. Relay ships five: `anthropic`, `openai` (Responses API), `gemini`, `ollama` and `openai-compatible` (Chat Completions). Write a new kind only when a service speaks none of these. If it speaks Chat Completions, add a preset instead.
 
 **1. Create `src/main/providers/<name>.ts`** exporting a `ProviderDefinition` (contract in `src/main/providers/types.ts`). It has two parts:
 
@@ -209,7 +209,7 @@ The renderer needs no change: an unknown tool gets a generic icon and a label bu
 
 ## Write a skill (no code)
 
-A skill teaches the AI a way of doing one kind of task without changing Prism. It is a folder with a `SKILL.md`, in the format Claude Code uses:
+A skill teaches the AI a way of doing one kind of task without changing Relay. It is a folder with a `SKILL.md`, in the format Claude Code uses:
 
 ```md
 ---
@@ -228,7 +228,7 @@ description: Drafts release notes from merged pull requests. Use it when the use
 - `description`: what it does and when to use it. The AI sees only this until it decides to load the skill, so be specific.
 - Other files (reference notes, templates, scripts) can sit next to `SKILL.md`, in subfolders too. Mention them in `SKILL.md`; the AI opens them with `read_file` when it needs them.
 
-Where Prism looks:
+Where Relay looks:
 
 | Location | Notes |
 | --- | --- |
@@ -272,6 +272,6 @@ On top of the table, in this order:
    - `deny` always refuses.
    - `ask` always prompts, even in Full access or with Always allow. Writes to protected paths (`.git`, `.ssh`, `.env` files, shell profiles, CI workflows, editor and agent configs that start programs such as `.vscode/tasks.json`, `.vscode/mcp.json`, `.mcp.json`, `.cursor`, `.zed` and `.claude/settings.json`, and similar) and to hard-linked files ask in Auto-accept edits. Destructive commands (recursive deletes of a root, home or workspace folder, `git push --force`, `git reset --hard`, `DROP TABLE`, disk formatting, shutdown and similar) ask in every mode that runs commands, Full access included.
    - `allow` lets provably harmless input through even in Read only: writes inside the chat's own scratchpad, and simple commands that only read and only name paths inside the chat's folders (`git status`, `git log`, `dir`, `Get-Content`, `--version` checks). Commands never run unasked in the scratchpad, because the model writes there freely and programs such as git and package managers run what their config names. Unasked git reads run with config overrides (no fsmonitor or hooks, no implicit bare repositories), and `--version` checks run in an empty folder.
-3. A path outside the chat's folders, attachments and scratchpad is an error, not a question: the user is never asked to approve a write that cannot happen. Prism's own data folder (other chats, keys, provider settings) is off limits even when a workspace folder contains it.
+3. A path outside the chat's folders, attachments and scratchpad is an error, not a question: the user is never asked to approve a write that cannot happen. Relay's own data folder (other chats, keys, provider settings) is off limits even when a workspace folder contains it.
 
 When a call waits for approval the user can allow it once, allow the tool for the rest of the chat, deny it with a note (the note goes to the model and the run continues) or deny it plainly (the run stops after that step). Approvals never time out: while one waits, the chat is flagged in the sidebar list (`ChatSummary.awaitingApproval`), and when the window is in the background its taskbar button flashes and a notification appears (clicking it opens that chat, over the `app:focus-chat` event). Stopping the run marks every unfinished call as interrupted, so each call the model made always gets exactly one result.

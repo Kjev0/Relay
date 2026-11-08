@@ -13,7 +13,7 @@ export function DropOverlay() {
           <Paperclip size={20} />
         </div>
         <div className="composer-drop__title t-h2">Drop to add to this chat</div>
-        <div className="composer-drop__text">Folders become places Prism can work in. Files are attached to your next message.</div>
+        <div className="composer-drop__text">Folders become places Relay can work in. Files are attached to your next message.</div>
       </div>
     </div>
   )

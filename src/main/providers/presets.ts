@@ -78,7 +78,7 @@ export const PRESETS: ProviderPreset[] = [
     description: 'Hundreds of models from many labs with one key.',
     baseUrl: 'https://openrouter.ai/api/v1',
     keyUrl: 'https://openrouter.ai/settings/keys',
-    headers: { 'X-OpenRouter-Title': 'Prism' },
+    headers: { 'X-OpenRouter-Title': 'Relay' },
     needsKey: true,
     defaultModels: [],
     extra: { streamUsage: true, effortStyle: 'openrouter', supportsToolChoice: true, supportsPdf: true }

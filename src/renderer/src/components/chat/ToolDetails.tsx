@@ -219,7 +219,7 @@ export function ToolDetails({ block, folders }: { block: ToolBlock; folders: str
     main = <div className="tool-detail__empty t-meta">{running ? 'Running' : 'No output'}</div>
   }
 
-  // a denied call explains itself: the user's note, or why Prism refused it (plan mode, outside folders)
+  // a denied call explains itself: the user's note, or why Relay refused it (plan mode, outside folders)
   const deniedNote =
     block.status === 'denied' ? (block.feedback ? `You told the AI: ${block.feedback}` : output || 'You denied this call.') : ''
 

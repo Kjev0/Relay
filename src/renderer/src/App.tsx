@@ -106,7 +106,7 @@ export function App() {
           <div className="app-loading">
             {error ? (
               <EmptyState
-                title="Prism could not start"
+                title="Relay could not start"
                 body={<span className="selectable">{error}</span>}
                 actions={
                   <Button icon={RotateCw} onClick={retry}>

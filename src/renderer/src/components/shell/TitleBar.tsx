@@ -1,6 +1,7 @@
 import { NotebookPen, PanelLeft, Settings } from 'lucide-react'
 import { useApp } from '../../store/app'
 import { IconButton } from '../ui'
+import { Logo } from './Logo'
 import { WindowControls } from './WindowControls'
 
 /**
@@ -32,7 +33,8 @@ export function TitleBar() {
           disabled={!ready}
           onClick={() => useApp.getState().toggleSidebar()}
         />
-        <span className="titlebar__wordmark">Prism</span>
+        <Logo className="titlebar__logo" size={18} />
+        <span className="titlebar__wordmark">Relay</span>
       </div>
       <div className="titlebar__title truncate" title={title || undefined}>
         {title || (ready ? 'New chat' : '')}

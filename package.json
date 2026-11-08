@@ -1,8 +1,8 @@
 {
-  "name": "prism-ide",
-  "productName": "Prism",
+  "name": "relay-ide",
+  "productName": "Relay",
   "version": "0.1.0",
-  "description": "A liquid-glass, multi-provider AI IDE in the spirit of Claude Code.",
+  "description": "A liquid-glass, multi-provider AI IDE for builders and red teamers.",
   "main": "./out/main/index.js",
   "private": true,
   "scripts": {
@@ -16,14 +16,14 @@
     "typecheck": "npm run typecheck:node && npm run typecheck:web",
     "test:parser": "node --experimental-strip-types --no-warnings tests/parseSSE.test.ts",
     "build:cli": "node scripts/build-cli.mjs",
-    "cli": "node scripts/build-cli.mjs && node out/cli/prism.js",
+    "cli": "node scripts/build-cli.mjs && node out/cli/relay.js",
     "dist:win": "electron-vite build && electron-builder --win",
     "dist:linux": "electron-vite build && electron-builder --linux",
     "dist:mac": "electron-vite build && electron-builder --mac"
   },
   "build": {
     "appId": "dev.prism.ide",
-    "productName": "Prism",
+    "productName": "Relay",
     "directories": {
       "output": "release"
     },
@@ -42,7 +42,7 @@
       "maintainer": "dev.prism.ide",
       "desktop": {
         "entry": {
-          "Name": "Prism",
+          "Name": "Relay",
           "Comment": "A liquid-glass, multi-provider AI IDE",
           "Categories": "Development;IDE;"
         }

@@ -40,7 +40,7 @@ const GROUPS: { source: SkillSource; title: string; empty: string }[] = [
   {
     source: 'project',
     title: 'This chat\'s project skills',
-    empty: 'None in the open chat\'s folders. Prism looks in .prism/skills and .claude/skills inside each folder.'
+    empty: 'None in the open chat\'s folders. Relay looks in .prism/skills and .claude/skills inside each folder.'
   },
   {
     source: 'claude',
@@ -420,7 +420,7 @@ function NewSkillDialog({ open, onClose, onCreated }: { open: boolean; onClose: 
       open={open}
       onClose={onClose}
       title="New skill"
-      description="Prism creates a folder for the skill with a SKILL.md, and opens it so you can write the instructions."
+      description="Relay creates a folder for the skill with a SKILL.md, and opens it so you can write the instructions."
       width={480}
       footer={
         <>

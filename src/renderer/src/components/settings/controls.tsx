@@ -116,7 +116,7 @@ export function useKeyStorageSecure(): boolean | null {
 export function KeyStorageWarning({ className }: { className?: string }) {
   return (
     <Note tone="warning" className={className}>
-      This system cannot encrypt API keys securely, so Prism stores them unprotected in its data folder.
+      This system cannot encrypt API keys securely, so Relay stores them unprotected in its data folder.
     </Note>
   )
 }

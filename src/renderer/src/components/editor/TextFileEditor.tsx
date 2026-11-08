@@ -251,7 +251,7 @@ export default function TextFileEditor({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
 
-  // Changes made outside Prism (another editor, or another window of the file).
+  // Changes made outside Relay (another editor, or another window of the file).
   useEffect(() => {
     if (!open || !subscribe) return
     return subscribe((text) => {
@@ -355,7 +355,7 @@ export default function TextFileEditor({
   } else if (bar.kind === 'external') {
     barNode = (
       <div className="tfe-bar" role="status">
-        <span>The file changed outside Prism while you were editing.</span>
+        <span>The file changed outside Relay while you were editing.</span>
         <div className="tfe-bar__actions">
           <Button size="sm" variant="ghost" onClick={() => setBar({ kind: 'none' })}>
             Keep mine

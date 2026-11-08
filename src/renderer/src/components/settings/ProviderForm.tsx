@@ -315,10 +315,10 @@ function KeyField({
       </span>
     )
   } else if (secure) {
-    hint = 'Encrypted with your system keychain and kept on this computer. Prism never shows it again.'
+    hint = 'Encrypted with your system keychain and kept on this computer. Relay never shows it again.'
   } else {
     // also while main has not answered yet: never claim encryption before it is confirmed
-    hint = 'Kept on this computer. Prism never shows it again.'
+    hint = 'Kept on this computer. Relay never shows it again.'
   }
   if (secure === false) {
     hint = (

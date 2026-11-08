@@ -16,6 +16,8 @@ import { buildSystemPrompt } from './prompt'
 const CHARS_PER_TOKEN = 4
 const MAX_ITEMS = 10
 const MAX_IMAGE_EDGE = 2000
+/** About what one ~1.5 megapixel image costs on Claude, GPT and Gemini. */
+const IMAGE_TOKENS = 1600
 
 /** Approximate tokens for a string, rounded up. */
 function tokens(text: string | undefined | null): number {
@@ -23,21 +25,14 @@ function tokens(text: string | undefined | null): number {
 	return Math.ceil(text.length / CHARS_PER_TOKEN)
 }
 
-/** Approximate tokens for a binary payload sent as base64. */
-function base64Tokens(bytes: number): number {
-	// 1 base64 char per ~0.75 bytes, 4 chars per token
-	return Math.ceil((bytes * 4) / 3 / CHARS_PER_TOKEN)
-}
-
 function attachmentTokens(a: Attachment): number {
 	const size = Math.max(0, a.size)
 	if (a.kind === 'text') return tokens('<file name="…" path="…">\n') + Math.ceil(Math.min(size, 200 * 1024) / CHARS_PER_TOKEN) + 32
-	if (a.kind === 'image') {
-		// Rough: images are downscaled to ~2000px long edge, then base64. Use a plausible average.
-		const approxBytes = Math.min(size, 2 * 1024 * 1024)
-		return 300 + base64Tokens(approxBytes)
-	}
-	if (a.kind === 'pdf') return 200 + base64Tokens(Math.min(size, 24 * 1024 * 1024))
+	// Providers bill images and PDF pages by what they show, not by their base64 size: counting
+	// base64 made one photo look like ~700k tokens and tripped auto-compaction on the spot.
+	// shortcut: flat image cost and ~20 tokens per PDF KB; upgrade to per-pixel / per-page counts if the meter needs to be exact.
+	if (a.kind === 'image') return IMAGE_TOKENS
+	if (a.kind === 'pdf') return 200 + Math.ceil(Math.min(size, 24 * 1024 * 1024) / 1024) * 20
 	// binary: becomes a short note instead of being sent
 	return 60
 }

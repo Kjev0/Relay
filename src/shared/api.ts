@@ -170,7 +170,7 @@ export interface PrismAPI {
     /** Open instructions.md in the system's default app (creates it when missing). */
     openInEditor(): Promise<void>
     reveal(): Promise<void>
-    /** Fires after every change, including edits made outside Prism. */
+    /** Fires after every change, including edits made outside Relay. */
     onChanged(cb: (info: InstructionsInfo) => void): Unsubscribe
   }
 

@@ -8,14 +8,14 @@ import { Button, cx, IconButton, Popover, Tooltip, usePopoverState } from '../ui
 
 // Category metadata: label + short explanation + bar color token.
 const CATEGORIES: { key: ContextCategory; label: string; hint: string; tone: string }[] = [
-	{ key: 'system', label: 'System prompt', hint: 'Prism\'s built-in instructions (or your custom one if set).', tone: 'ctx-system' },
+	{ key: 'system', label: 'System prompt', hint: 'Relay\'s built-in instructions (or your custom one if set).', tone: 'ctx-system' },
 	{ key: 'tools', label: 'Tool definitions', hint: 'JSON schemas for every tool the model can call.', tone: 'ctx-tools' },
 	{ key: 'context_reminders', label: 'Workspace reminders', hint: 'Folders, mode, shell and custom instructions sent inside user turns.', tone: 'ctx-reminders' },
 	{ key: 'messages', label: 'Your messages', hint: 'Text you have sent.', tone: 'ctx-user' },
 	{ key: 'assistant', label: 'Replies & tool calls', hint: 'Prior assistant text and the arguments it passed to tools.', tone: 'ctx-assistant' },
 	{ key: 'tool_results', label: 'Tool results', hint: 'Everything tools returned to the model.', tone: 'ctx-tool-results' },
 	{ key: 'attachments', label: 'Attachments', hint: 'Files you attached (text inline, images and PDFs as base64).', tone: 'ctx-attachments' },
-	{ key: 'reasoning', label: 'Reasoning / replay', hint: 'Thinking blocks (opaque to Prism) replayed back to the provider.', tone: 'ctx-reasoning' },
+	{ key: 'reasoning', label: 'Reasoning / replay', hint: 'Thinking blocks (opaque to Relay) replayed back to the provider.', tone: 'ctx-reasoning' },
 	{ key: 'skills', label: 'Skills', hint: 'Skill files attached to the chat.', tone: 'ctx-skills' }
 ]
 

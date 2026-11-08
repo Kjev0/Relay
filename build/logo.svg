@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1c1640"/>
+      <stop offset="1" stop-color="#08061a"/>
+    </linearGradient>
+    <linearGradient id="beam" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#8b5cf6"/>
+      <stop offset="1" stop-color="#f472b6"/>
+    </linearGradient>
+  </defs>
+  <rect x="12" y="12" width="232" height="232" rx="56" fill="url(#tile)"/>
+  <rect x="12.5" y="12.5" width="231" height="231" rx="55.5" fill="none" stroke="#ffffff" stroke-opacity="0.08"/>
+  <!-- outer echo of the hop -->
+  <path d="M70 186 C70 112 112 70 186 70" fill="none" stroke="url(#beam)" stroke-width="8" stroke-linecap="round" stroke-opacity="0.35" transform="translate(-14 -14)"/>
+  <!-- the hop -->
+  <path d="M82 174 C82 118 118 82 174 82" fill="none" stroke="url(#beam)" stroke-width="20" stroke-linecap="round"/>
+  <circle cx="82" cy="174" r="22" fill="#8b5cf6"/>
+  <circle cx="174" cy="82" r="22" fill="#f472b6"/>
+  <circle cx="82" cy="174" r="8" fill="#08061a"/>
+  <circle cx="174" cy="82" r="8" fill="#08061a"/>
+</svg>

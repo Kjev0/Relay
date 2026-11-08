@@ -24,7 +24,7 @@ export function buildSystemPrompt(i: PromptInput): string {
   const sections: string[] = []
 
   sections.push(
-    'You are the coding agent inside Prism, a desktop app where the user chats with an AI that works in folders on their computer. ' +
+    'You are the coding agent inside Relay, a desktop app where the user chats with an AI that works in folders on their computer. ' +
       'You read, search and edit files, run commands and keep notes by calling the tools provided.'
   )
 
@@ -73,7 +73,7 @@ export function buildSystemPrompt(i: PromptInput): string {
       )
     }
     if (has('web_fetch')) {
-      tools.push('web_fetch returns a page as Markdown. It only works while the user has it turned on in Prism\'s settings, and requests may need their approval.')
+      tools.push('web_fetch returns a page as Markdown. It only works while the user has it turned on in Relay\'s settings, and requests may need their approval.')
     }
     sections.push(section('Tools', tools))
   }
@@ -96,8 +96,8 @@ export function buildSystemPrompt(i: PromptInput): string {
   sections.push(`# Scratchpad\nYour private scratchpad for this chat is ${i.scratchpadDir}\n${bullets(scratch)}`)
 
   sections.push(
-    section('Messages from Prism', [
-      'A user message can start with a <system-reminder> block. Prism writes it, not the user. It states the workspace folders, the permission mode, the shell for commands, the files attached to that message and the user\'s custom instructions, each only when it changed. The most recent value of each is the current one.',
+    section('Messages from Relay', [
+      'A user message can start with a <system-reminder> block. Relay writes it, not the user. It states the workspace folders, the permission mode, the shell for commands, the files attached to that message and the user\'s custom instructions, each only when it changed. The most recent value of each is the current one.',
       'Attached files follow the user\'s text as <file name="..." path="..."> blocks, images or documents.'
     ])
   )

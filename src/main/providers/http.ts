@@ -137,8 +137,8 @@ const QUOTA_CODES = new Set([
   'billing_not_active'
 ])
 
-const CONTEXT_RE =
-  /prompt is too long|context[_ ]length|context window|maximum context|too many (input )?tokens|exceeds the (maximum|context)|input (is )?too long|reduce the length/i
+export const CONTEXT_RE =
+  /prompt is too long|context[_ ]length|context window|maximum context|exceeds? (the )?context limit|too many (input )?tokens|exceeds the (maximum|context)|input (is )?too long|reduce the length/i
 const BAD_KEY_RE = /api key not valid|api_key_invalid|invalid api key|incorrect api key|invalid x-api-key/i
 // Not "exceeded your current quota": Gemini says that for ordinary per-minute
 // limits (429 RESOURCE_EXHAUSTED), and OpenAI's real quota error has its own code.
@@ -327,7 +327,7 @@ export function toProviderError(err: unknown, signal?: AbortSignal, url?: string
   }
   const internal = err instanceof TypeError || err instanceof ReferenceError || err instanceof RangeError
   const message = e?.message ?? String(err)
-  return new ProviderError(internal ? `Prism hit an internal error: ${message}` : message, 'unknown')
+  return new ProviderError(internal ? `Relay hit an internal error: ${message}` : message, 'unknown')
 }
 
 /** One line a person can act on, used by the test button and as a chat notice. */

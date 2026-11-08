@@ -90,7 +90,7 @@ export function SettingsModal() {
                 )
               })}
             </div>
-            <div className="set-nav__foot t-meta">Prism {APP_VERSION}</div>
+            <div className="set-nav__foot t-meta">Relay {APP_VERSION}</div>
           </nav>
           <div id="set-panel" role="tabpanel" aria-labelledby={`set-tab-${tab}`} className="set-panel">
             {tab === 'providers' && <ProvidersPane />}

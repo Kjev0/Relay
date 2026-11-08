@@ -15,7 +15,7 @@ const MAX_BODY_BYTES = 5 * 1024 * 1024
 const MAX_REDIRECTS = 5
 const TIMEOUT_MS = 90_000
 const CACHE_MS = 15 * 60 * 1000
-const USER_AGENT = 'Mozilla/5.0 (compatible; Prism/0.1; desktop AI IDE)'
+const USER_AGENT = 'Mozilla/5.0 (compatible; Relay/0.1; desktop AI IDE)'
 
 // Private, loopback, link-local and reserved addresses. The check runs inside
 // the socket's DNS lookup, so a hostname cannot pass a first check and then

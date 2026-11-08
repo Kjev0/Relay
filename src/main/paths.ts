@@ -10,7 +10,7 @@ import { join } from 'node:path'
 //   chats/<chatId>.json       one file per chat
 //   attachments/<chatId>/     copies of files attached to a chat
 //   scratchpads/<chatId>/     the AI's scratchpad for a chat
-//   empty/<name>/             empty folders only Prism writes to (working folder for
+//   empty/<name>/             empty folders only Relay writes to (working folder for
 //                             commands that must not read a project's config)
 
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/

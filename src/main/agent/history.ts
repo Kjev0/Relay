@@ -64,7 +64,10 @@ async function userContent(chat: Chat, m: UserMessage, target: HistoryTarget): P
   return parts
 }
 
-function appendAssistant(out: ProviderMessage[], m: AssistantMessage, target: HistoryTarget): void {
+function appendAssistant(out: ProviderMessage[], message: AssistantMessage, target: HistoryTarget): void {
+  // steps folded into a compaction summary are not sent again
+  const from = message.compactedBeforeStep ?? 0
+  const m = from > 0 ? { ...message, blocks: message.blocks.filter((b) => b.step >= from) } : message
   if ((m.status === 'error' || m.status === 'aborted') && m.blocks.length === 0) return
 
   const steps = new Map<number, Block[]>()

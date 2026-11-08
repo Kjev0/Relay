@@ -20,7 +20,7 @@ import type {
 export type ToolBlock = Extract<Block, { type: 'tool' }>
 
 export const PROJECT = 'C:/Users/you/projects/prism-site'
-export const USER_DATA = 'C:/Users/you/AppData/Roaming/Prism'
+export const USER_DATA = 'C:/Users/you/AppData/Roaming/Relay'
 
 /** The seeded chat whose run is paused on a write_file approval. */
 export const SEED_APPROVAL = { chatId: 'chat-rss', toolCallId: 'toolu_01RssWriteSeed' }
@@ -250,7 +250,7 @@ export function providerPresets(): ProviderPreset[] {
       description: 'Hundreds of models behind one key',
       baseUrl: 'https://openrouter.ai/api/v1',
       keyUrl: 'https://openrouter.ai/settings/keys',
-      headers: { 'HTTP-Referer': 'https://github.com/prism-ide', 'X-OpenRouter-Title': 'Prism' },
+      headers: { 'HTTP-Referer': 'https://github.com/prism-ide', 'X-OpenRouter-Title': 'Relay' },
       defaultModels: []
     },
     {
@@ -348,8 +348,10 @@ export function defaultSettings(): AppSettings {
       },
       autoCompact: {
         enabled: true,
-        thresholdPercent: 80
-      }
+        thresholdPercent: 80,
+        onOverflow: true
+      },
+      notifications: true
     },
     defaultFolders: [],
     recentFolders: [PROJECT],
@@ -418,7 +420,7 @@ export interface SeedSkill {
 
 export function seedSkills(): SeedSkill[] {
   const home = 'C:/Users/you'
-  const data = `${home}/AppData/Roaming/Prism/skills`
+  const data = `${home}/AppData/Roaming/Relay/skills`
   return [
     {
       name: 'release-notes',

@@ -39,7 +39,7 @@ import { availableTools, getTool } from '../tools/registry'
 import type { Tool, ToolContext, ToolResult } from '../tools/types'
 import { Emitter } from '../util/emitter'
 import { requestAttention } from '../window'
-import { compactIfNeeded } from './compact'
+import { compactIfNeeded, compactOnOverflow } from './compact'
 import { buildContext, type InvokedSkill } from './context'
 import { toProviderMessages } from './history'
 import { decide, type PermissionDecision } from './permissions'
@@ -111,7 +111,14 @@ interface Run {
   lastCommit: number
   /** The previous tool call (name + input) and how many times in a row it came. */
   lastCall?: { key: string; count: number }
+  /** Lowered output budget after a request overflowed the context window. */
+  maxTokensCap?: number
+  /** Step at which the run last compacted on overflow; a second overflow there is final. */
+  compactedAt?: number
 }
+
+/** Smallest output budget tried when a request overflows the context window. */
+const MIN_RETRY_TOKENS = 1024
 
 const runs = new Map<ID, Run>()
 /** Every run that has not finished yet, including ones stop() detached. */
@@ -380,7 +387,15 @@ async function execute(run: Run, target: Target): Promise<void> {
           break
         }
       }
-      const finished = await runStep(run, target, definition, ctx, step, scratchpadDir)
+      let finished: boolean
+      try {
+        finished = await runStep(run, target, definition, ctx, step, scratchpadDir)
+      } catch (err) {
+        const next = await recoverOverflow(run, target, definition, ctx, step, err)
+        if (next === undefined) throw err
+        step = next - 1
+        continue
+      }
       if (!commit(run)) run.controller.abort()
       if (finished || run.endAfterStep || signal.aborted) break
     }
@@ -406,6 +421,75 @@ async function execute(run: Run, target: Target): Promise<void> {
   }
 }
 
+/**
+ * Recovers from "the context window is full". A large output budget alone can
+ * overflow (input + max_tokens > window, even on a short chat), so a smaller
+ * budget is tried first; then, with Settings > Agent > Compact when the context
+ * is full on, the history is summarized and the step runs again. Returns the
+ * step to run next, or undefined to fail with err.
+ */
+async function recoverOverflow(
+  run: Run,
+  target: Target,
+  definition: ProviderDefinition,
+  pctx: ProviderContext,
+  step: number,
+  err: unknown
+): Promise<number | undefined> {
+  const signal = run.controller.signal
+  if (signal.aborted || toProviderError(err).kind !== 'context_length') return undefined
+  const settings = settingsStore.get()
+  // output streamed before the overflow: the window really is full
+  const partial = run.message.blocks.some((b) => b.step === step)
+  const budget = Math.min(outputBudget(settings, target.info), run.maxTokensCap ?? Number.POSITIVE_INFINITY)
+  if (!partial && budget > MIN_RETRY_TOKENS) {
+    run.maxTokensCap = Math.max(MIN_RETRY_TOKENS, Math.floor(budget / 4))
+    return step
+  }
+  if (!settings.agent.autoCompact.onOverflow || run.compactedAt === step) return undefined
+  run.compactedAt = step
+  notice(run.chatId, 'info', 'The context window is full. Compacting the conversation...')
+  if (partial) closeOpenBlocks(run.message, 'error', 'Not run: the context window filled up and the conversation was compacted.')
+  const foldBefore = partial ? step + 1 : step
+  let outcome
+  try {
+    outcome = await compactOnOverflow(
+      run.chatId,
+      { providerId: target.providerId, model: target.model, vision: target.info?.vision },
+      definition,
+      pctx,
+      run.message,
+      foldBefore,
+      signal
+    )
+  } catch (compactErr) {
+    console.warn('[agent] overflow compaction failed', compactErr)
+    return undefined
+  }
+  if (!outcome || signal.aborted) return undefined
+  // reads in the folded history are no longer in the model's context
+  readStates.delete(run.chatId)
+  run.maxTokensCap = undefined
+  commit(run)
+  notice(run.chatId, 'info', 'Compacted the conversation. Continuing.')
+  return foldBefore
+}
+
+/** Desktop notification for how a run ended (only while the window is in the background). */
+function notifyEnd(run: Run): void {
+  const { message } = run
+  if (!settingsStore.get().agent.notifications || message.status === 'aborted') return
+  const title = chatStore.get(run.chatId)?.title ?? 'Chat'
+  const lastText = [...message.blocks].reverse().find((b): b is Extract<Block, { type: 'text' }> => b.type === 'text' && !!b.text.trim())
+  const [head, body] =
+    message.status === 'error'
+      ? ['Relay: the reply failed', message.error ?? 'The provider returned an error.']
+      : message.stopReason === 'refusal'
+        ? ['Relay: the model declined', lastText?.text ?? 'The model declined this request.']
+        : ['Relay finished', lastText?.text ?? 'The reply is ready.']
+  requestAttention(head, `${title}: ${body.replace(/\s+/g, ' ').trim()}`, run.chatId)
+}
+
 function finish(run: Run): void {
   if (run.emitTimer) {
     clearTimeout(run.emitTimer)
@@ -421,6 +505,7 @@ function finish(run: Run): void {
   const present = commit(run)
   if (!run.released) release(run)
   else if (present) emitNow(run)
+  if (present) notifyEnd(run)
 }
 
 function release(run: Run): void {
@@ -502,7 +587,7 @@ async function runStep(
   })
   if (signal.aborted) return true
 
-  const maxTokens = outputBudget(settings, target.info)
+  const maxTokens = Math.min(outputBudget(settings, target.info), run.maxTokensCap ?? Number.POSITIVE_INFINITY)
   const req: ChatRequest = {
     model: target.model,
     system,
@@ -636,6 +721,9 @@ async function runStep(
     // A call whose arguments never finished streaming cannot be replayed or answered.
     dropStreamingCalls(run)
     addUsage(message, usage)
+    // how full the window is now, for auto-compaction; usage itself sums every step
+    const occupied = (usage?.inputTokens ?? 0) + (usage?.cacheReadTokens ?? 0) + (usage?.cacheWriteTokens ?? 0) + (usage?.outputTokens ?? 0)
+    if (occupied > 0) message.contextTokens = occupied
   }
   emitNow(run)
   if (signal.aborted || stopReason === 'aborted') return true
@@ -728,7 +816,7 @@ async function runToolCall(run: Run, block: ToolBlock, call: ToolCallRequest, sc
   // Only settings switch tools off (web_fetch); folders are checked by the tools themselves.
   if (tool.enabled && !tool.enabled({ enableWebFetch: settings.agent.enableWebFetch, hasFolders: chat.folders.length > 0 })) {
     return fail(
-      `${call.name} is turned off in Prism's settings (Settings > Agent). Do without it, or ask the user to turn it on.`
+      `${call.name} is turned off in Relay's settings (Settings > Agent). Do without it, or ask the user to turn it on.`
     )
   }
 
@@ -770,7 +858,9 @@ async function runToolCall(run: Run, block: ToolBlock, call: ToolCallRequest, sc
     commit(run)
     // Approvals never time out, so a chat in the background must say that it waits.
     chatStore.setAwaitingApproval(chatId, true)
-    requestAttention('Prism needs your approval', `${chat.title}: ${describeCall(tool, input)}`, chatId)
+    if (settingsStore.get().agent.notifications) {
+      requestAttention('Relay needs your approval', `${chat.title}: ${describeCall(tool, input)}`, chatId)
+    }
     const answer = await waitForApproval(run, block.id)
     chatStore.setAwaitingApproval(chatId, false)
     if (!answer) return interrupt(block)
@@ -1219,7 +1309,9 @@ function friendlyError(err: unknown, target: Target): string {
       text = 'The provider is overloaded right now. Try again in a moment.'
       break
     case 'context_length':
-      text = 'The conversation is too long for this model. Start a new chat, or pick a model with a larger context window.'
+      text = settingsStore.get().agent.autoCompact.onOverflow
+        ? 'The conversation is too long for this model, even after compacting. Start a new chat, or pick a model with a larger context window.'
+        : 'The conversation is too long for this model. Turn on "Compact when the context is full" in Settings > Agent, start a new chat, or pick a model with a larger context window.'
       break
     case 'not_found':
       // a 404 is as often a wrong base URL (a missing /v1) as a wrong model id

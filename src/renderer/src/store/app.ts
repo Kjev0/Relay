@@ -107,6 +107,8 @@ interface AppState {
   removeDraftAttachment(id: ID): Promise<void>
   /** skills: names of skills the user invoked with /name at the start of the message. */
   send(opts?: { skills?: string[] }): Promise<void>
+  /** Sends a fixed message in the active chat without touching the draft (the "Continue." button). */
+  sendText(text: string): Promise<void>
   /** Remove a queued prompt that hasn't been sent yet. */
   removeQueued(chatId: ID, queuedId: string): void
   stop(): Promise<void>
@@ -668,6 +670,14 @@ export const useApp = create<AppState>((set, get) => {
         const next = list.filter((q) => q.id !== queuedId)
         if (next.length === list.length) return s
         return { queued: { ...s.queued, [chatId]: next } }
+      })
+    },
+
+    async sendText(text) {
+      const chat = get().activeChat
+      if (!chat || chat.id !== get().activeChatId || get().busy[chat.id]) return
+      await guard(async () => {
+        if (await syncModel(chat)) await startRun(chat.id, text, [])
       })
     },
 

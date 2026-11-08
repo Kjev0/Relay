@@ -64,7 +64,7 @@ export function ProvidersPane() {
         title={first ? 'Providers' : 'Add a provider'}
         description={
           first
-            ? 'Prism needs at least one AI provider. Pick a service, or an API type for your own server.'
+            ? 'Relay needs at least one AI provider. Pick a service, or an API type for your own server.'
             : 'Pick a service, or an API type for a proxy or a server you run yourself.'
         }
         onBack={first ? undefined : toList}
@@ -79,7 +79,7 @@ export function ProvidersPane() {
   return (
     <SettingsPage
       title="Providers"
-      description="The services and local servers Prism can send chats to."
+      description="The services and local servers Relay can send chats to."
       actions={
         <Button variant="primary" size="sm" icon={Plus} onClick={() => setView({ name: 'choose' })}>
           Add provider

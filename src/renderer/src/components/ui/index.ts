@@ -1,4 +1,4 @@
-// Prism UI primitives. Import from here:  import { Button, IconButton, Popover } from '../ui'
+// Relay UI primitives. Import from here:  import { Button, IconButton, Popover } from '../ui'
 //
 // Conventions every feature component should follow:
 // - Sizes: controls and rows are 28px (sm = 24px); icons are 16px (14px in meta rows), stroke 1.75
