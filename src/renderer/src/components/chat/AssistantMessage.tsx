@@ -6,6 +6,7 @@ import { memo, useEffect, useMemo, useState } from 'react'
 import { Ban, ChevronRight, CirclePause, CircleStop, Copy, Check, Hand, Play, RotateCw, TriangleAlert, type LucideIcon } from 'lucide-react'
 import type { AssistantMessage as AssistantMsg, AssistantStopReason, Block } from '@shared/types'
 import { formatDateTime, formatNumber, formatTime, formatTokens } from '../../lib/format'
+import { declined } from '../../lib/decline'
 import { useApp } from '../../store/app'
 import { Button, IconButton, Spinner, cx } from '../ui'
 import { Markdown } from './Markdown'
@@ -78,21 +79,9 @@ const STOP_NOTES: Record<AssistantStopReason, StopNoteText> = {
 }
 const STOPPED: StopNoteText = { icon: CircleStop, text: 'Stopped' }
 
-// shortcut: a phrase match on how the reply opens, so it misses declines worded some other way
-const DECLINE_RE =
-  /^\s*(?:i'?m sorry,? but |sorry,? (?:but )?|i apologi[sz]e,? but |unfortunately,? )?i(?:'m| am) (?:not able|unable) to\b|^\s*(?:i'?m sorry,? but |sorry,? (?:but )?|i apologi[sz]e,? but |unfortunately,? )?i (?:can'?t|cannot|can not|won'?t|will not|must decline|have to decline|don'?t feel comfortable)\b/i
-
 /** Stopped by the output token or step limit: "Continue." picks it up (also on the first prompt's reply). */
 function hitLimit(message: AssistantMsg): boolean {
   return message.status === 'done' && (message.stopReason === 'max_tokens' || message.stopReason === 'max_steps')
-}
-
-/** The model refused: a refusal stop, or a reply whose text opens with a decline. */
-function declined(message: AssistantMsg): boolean {
-  if (message.status !== 'done') return false
-  if (message.stopReason === 'refusal') return true
-  const first = message.blocks.find((b): b is Extract<Block, { type: 'text' }> => b.type === 'text' && !!b.text.trim())
-  return !!first && DECLINE_RE.test(first.text.replace(/[‘’]/g, "'"))
 }
 
 /** Why the reply ended early: the user's stop, or a stopReason main recorded on a finished reply. */

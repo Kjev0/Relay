@@ -14,6 +14,7 @@ import type {
   DeepPartial,
   ID,
   InstructionsInfo,
+  McpInfo,
   ModelInfo,
   ModelPromptsMap,
   PickedFile,
@@ -174,6 +175,19 @@ export interface PrismAPI {
     onChanged(cb: (info: InstructionsInfo) => void): Unsubscribe
   }
 
+  /** MCP servers, stored in userData/mcp.json (the same shape Claude Code and Claude Desktop use). */
+  mcp: {
+    get(): Promise<McpInfo>
+    /** Replace mcp.json. Rejects invalid text without saving it. */
+    set(text: string): Promise<McpInfo>
+    setEnabled(name: string, enabled: boolean): Promise<McpInfo>
+    /** Copy the servers from Claude Code (~/.claude.json) and Claude Desktop; names already in use are skipped. */
+    importFromClaude(): Promise<{ added: string[]; info: McpInfo }>
+    reconnect(name: string): Promise<McpInfo>
+    /** Fires on every change, including servers connecting or failing. */
+    onChanged(cb: (info: McpInfo) => void): Unsubscribe
+  }
+
   /** Per-model system prompt overrides, stored in userData/model-prompts.json. */
   modelPrompts: {
     /** Every stored override, keyed by "<providerId>|<modelId>". */
@@ -276,6 +290,13 @@ export const IPC = {
   instructionsOpen: 'instructions:open',
   instructionsReveal: 'instructions:reveal',
   instructionsChanged: 'instructions:changed', // event
+
+  mcpGet: 'mcp:get',
+  mcpSet: 'mcp:set',
+  mcpSetEnabled: 'mcp:set-enabled',
+  mcpImportClaude: 'mcp:import-claude',
+  mcpReconnect: 'mcp:reconnect',
+  mcpChanged: 'mcp:changed', // event
 
   modelPromptsList: 'model-prompts:list',
   modelPromptsSet: 'model-prompts:set',

@@ -344,7 +344,8 @@ export function defaultSettings(): AppSettings {
       },
       autoContinue: {
         enabled: false,
-        prompt: 'Continue.'
+        prompt: 'Continue.',
+        onDecline: false
       },
       autoCompact: {
         enabled: true,

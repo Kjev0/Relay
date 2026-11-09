@@ -31,6 +31,7 @@ import {
   type ToolSpec
 } from '../providers/types'
 import { instructionStore } from '../instructions'
+import { mcp } from '../mcp'
 import { modelPromptsStore } from '../model-prompts'
 import { scratchpad } from '../scratchpad'
 import { settingsStore } from '../settings'
@@ -343,6 +344,8 @@ async function execute(run: Run, target: Target): Promise<void> {
     const stepSetting = clampInt(settingsStore.get().agent.maxSteps, 1, MAX_STEPS_LIMIT + 1, 50)
     const maxSteps = stepSetting > MAX_STEPS_LIMIT ? Number.POSITIVE_INFINITY : stepSetting
     const scratchpadDir = await scratchpad.dir(chatId)
+    // servers still starting up get a bounded wait so the first step already has their tools
+    await mcp.ready()
     let hitLimit = false
     for (let step = 0; ; step++) {
       if (signal.aborted) break

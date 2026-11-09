@@ -7,11 +7,12 @@
 // palette swatches and the provider monograms.
 
 import { useRef, type KeyboardEvent } from 'react'
-import { BookMarked, Bot, Info, Palette, Plug, type LucideIcon } from 'lucide-react'
+import { BookMarked, Bot, Info, Palette, Plug, Server, type LucideIcon } from 'lucide-react'
 import { useApp, type SettingsTab } from '../../store/app'
 import { Dialog, cx } from '../ui'
 import { AboutPane, APP_VERSION } from './AboutPane'
 import { AgentPane } from './AgentPane'
+import { McpPane } from './McpPane'
 import { AppearancePane } from './AppearancePane'
 import { ModelPromptsView } from './ModelPromptsView'
 import { ProvidersPane } from './ProvidersPane'
@@ -23,6 +24,7 @@ const TABS: { id: SettingsTab; label: string; icon: LucideIcon }[] = [
   { id: 'appearance', label: 'Appearance', icon: Palette },
   { id: 'agent', label: 'Agent', icon: Bot },
   { id: 'skills', label: 'Skills', icon: BookMarked },
+  { id: 'mcp', label: 'MCP servers', icon: Server },
   { id: 'about', label: 'About', icon: Info }
 ]
 
@@ -97,6 +99,7 @@ export function SettingsModal() {
             {tab === 'appearance' && <AppearancePane />}
             {tab === 'agent' && <AgentPane />}
             {tab === 'skills' && <SkillsPane />}
+            {tab === 'mcp' && <McpPane />}
             {tab === 'about' && <AboutPane />}
           </div>
         </>

@@ -9,6 +9,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type WheelEv
 import { ArrowDown } from 'lucide-react'
 import type { Chat } from '@shared/types'
 import { useApp } from '../../store/app'
+import { afterFirstPrompt } from '../../lib/decline'
 import { AssistantMessage } from './AssistantMessage'
 import { UserMessage } from './UserMessage'
 import { Welcome } from './Welcome'
@@ -161,7 +162,7 @@ function Transcript({ chat, busy }: { chat: Chat; busy: boolean }) {
                 folders={chat.folders}
                 isLast={i === chat.messages.length - 1}
                 // not on the reply to the chat's first message
-                afterFirstPrompt={chat.messages.slice(0, i).filter((x) => x.role === 'user').length > 1}
+                afterFirstPrompt={afterFirstPrompt(chat, i)}
                 busy={busy}
               />
             )

@@ -14,6 +14,7 @@ import { Emitter } from './util/emitter'
 // spec use, so existing skills work unchanged. Where they come from:
 //   personal  <userData>/skills/<name>/          created and edited in Relay
 //   claude    ~/.claude/skills/<name>/            Claude Code's personal skills (a setting)
+//             <plugin>/skills/<name>/             skills of Claude Code plugins that are installed and on (same setting)
 //   project   <folder>/.prism/skills/<name>/ and <folder>/.claude/skills/<name>/
 //             for each workspace folder of a chat
 // The model only sees each enabled skill's name and description, and loads the
@@ -103,6 +104,33 @@ function claudeRoot(): string {
   return path.join(os.homedir(), '.claude', 'skills')
 }
 
+/**
+ * Skill folders of Claude Code plugins installed for the user and turned on, from
+ * ~/.claude/plugins/installed_plugins.json (version 2) and enabledPlugins in ~/.claude/settings.json.
+ */
+export function pluginSkillRoots(installed: unknown, settings: unknown): { dir: string; plugin: string }[] {
+  const plugins = (installed as { plugins?: unknown } | null)?.plugins
+  const enabled = (settings as { enabledPlugins?: Record<string, unknown> } | null)?.enabledPlugins ?? {}
+  if (typeof plugins !== 'object' || plugins === null) return []
+  const out: { dir: string; plugin: string }[] = []
+  for (const [key, entries] of Object.entries(plugins)) {
+    if (enabled[key] !== true || !Array.isArray(entries)) continue
+    for (const e of entries as { scope?: unknown; installPath?: unknown }[]) {
+      // project-scoped installs belong to one folder, not to every chat
+      // "remotion@remotion" is <plugin>@<marketplace>
+      if (e?.scope === 'user' && typeof e.installPath === 'string') out.push({ dir: path.join(e.installPath, 'skills'), plugin: key.split('@')[0]! })
+    }
+  }
+  return out
+}
+
+async function claudePluginRoots(): Promise<{ dir: string; plugin: string }[]> {
+  const home = path.join(os.homedir(), '.claude')
+  const read = (file: string) => fs.readFile(file, 'utf8').then((t) => JSON.parse(t) as unknown, () => null)
+  const [installed, settings] = await Promise.all([read(path.join(home, 'plugins', 'installed_plugins.json')), read(path.join(home, 'settings.json'))])
+  return pluginSkillRoots(installed, settings)
+}
+
 function projectRoots(folder: string): string[] {
   return [path.join(folder, '.prism', 'skills'), path.join(folder, '.claude', 'skills')]
 }
@@ -134,7 +162,7 @@ async function readSkillFile(dir: string): Promise<string | null> {
   return null
 }
 
-async function scanRoot(root: string, source: SkillSource): Promise<SkillInfo[]> {
+async function scanRoot(root: string, source: SkillSource, plugin?: string): Promise<SkillInfo[]> {
   let entries: Dirent[]
   try {
     entries = await fs.readdir(root, { withFileTypes: true })
@@ -159,7 +187,8 @@ async function scanRoot(root: string, source: SkillSource): Promise<SkillInfo[]>
         dir,
         enabled: true,
         editable: source === 'personal',
-        ...(parsed.problem ? { problem: parsed.problem } : {})
+        ...(parsed.problem ? { problem: parsed.problem } : {}),
+        ...(plugin ? { plugin } : {})
       }
     })
   )
@@ -419,10 +448,14 @@ export const skillStore = {
 
   /** Every skill Relay can see; project skills only for the given chat's folders. */
   async list(chat?: Chat | null): Promise<SkillInfo[]> {
-    const roots: [string, SkillSource][] = [[paths.skillsDir, 'personal']]
-    if (settingsStore.get().skills.includeClaudeCode) roots.push([claudeRoot(), 'claude'])
+    const roots: [string, SkillSource, string?][] = [[paths.skillsDir, 'personal']]
+    if (settingsStore.get().skills.includeClaudeCode) {
+      roots.push([claudeRoot(), 'claude'])
+      // shortcut: plugin folders are not watched; a plugin installed while Relay runs shows on the next list
+      for (const r of await claudePluginRoots()) roots.push([r.dir, 'claude', r.plugin])
+    }
     for (const folder of chat?.folders ?? []) for (const r of projectRoots(folder)) roots.push([r, 'project'])
-    const lists = await Promise.all(roots.map(([root, source]) => scanRoot(root, source)))
+    const lists = await Promise.all(roots.map(([root, source, plugin]) => scanRoot(root, source, plugin)))
     return finalize(lists.flat())
   },
 

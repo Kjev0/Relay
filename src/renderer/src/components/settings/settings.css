@@ -864,6 +864,10 @@
 .set-skill__folder {
   color: var(--accent);
 }
+/* a plugin's skills, nested under its row */
+.set-plugin__skills {
+  margin-left: 24px;
+}
 .set-skill__files {
   display: flex;
   flex-direction: column;

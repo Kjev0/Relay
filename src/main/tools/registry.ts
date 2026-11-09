@@ -7,6 +7,7 @@
 // TOOLS order is the order the model sees; keep it stable so provider prompt
 // caches stay warm.
 
+import { mcp } from '../mcp'
 import type { Tool } from './types'
 import { branchCreateTool } from './branch-create'
 import { listDirTool } from './list-dir'
@@ -51,7 +52,7 @@ for (const tool of TOOLS) {
 }
 
 export function getTool(name: string): Tool | undefined {
-  return byName.get(name)
+  return byName.get(name) ?? mcp.tools().find((t) => t.spec.name === name)
 }
 
 /**
@@ -61,5 +62,6 @@ export function getTool(name: string): Tool | undefined {
  * list, and with it the prompt cache, does not change when a folder is added.
  */
 export function availableTools(opts: { enableWebFetch: boolean; hasFolders: boolean }): Tool[] {
-  return TOOLS.filter((t) => t.enabled?.(opts) ?? true)
+  // MCP tools go last so the built-in prefix of the list stays cacheable
+  return [...TOOLS.filter((t) => t.enabled?.(opts) ?? true), ...mcp.tools()]
 }

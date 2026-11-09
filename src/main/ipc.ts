@@ -17,6 +17,7 @@ import { compactChatNow } from './agent/compact'
 import { contextBreakdown } from './agent/context-usage'
 import { chatStore } from './chats'
 import { instructionStore } from './instructions'
+import { mcp } from './mcp'
 import { modelPromptsStore } from './model-prompts'
 import { safeId } from './paths'
 import { isKeyStorageSecure } from './providers/keys'
@@ -422,6 +423,14 @@ export function registerIpc(): void {
   handle(IPC.instructionsOpen, () => instructionStore.openInEditor())
   handle(IPC.instructionsReveal, () => instructionStore.reveal())
 
+  // MCP servers
+
+  handle(IPC.mcpGet, () => mcp.get())
+  handle(IPC.mcpSet, (text) => mcp.set(str(text, 'mcp.json', 2_000_000)))
+  handle(IPC.mcpSetEnabled, (name, enabled) => mcp.setEnabled(str(name, 'Server name', 64), enabled === true))
+  handle(IPC.mcpImportClaude, () => mcp.importFromClaude())
+  handle(IPC.mcpReconnect, (name) => mcp.reconnect(str(name, 'Server name', 64)))
+
   // per-model system prompt overrides
 
   handle(IPC.modelPromptsList, () => modelPromptsStore.list())
@@ -528,6 +537,7 @@ export function registerIpc(): void {
   scratchpad.onChanged((e) => sendToRenderer(IPC.scratchChanged, e))
   instructionStore.onChanged((info) => sendToRenderer(IPC.instructionsChanged, info))
   modelPromptsStore.onChanged((map) => sendToRenderer(IPC.modelPromptsChanged, map))
+  mcp.onChanged((info) => sendToRenderer(IPC.mcpChanged, info))
   workflowStore.onChanged((list) => sendToRenderer(IPC.workflowsChanged, list))
   skillStore.onChanged(() => sendToRenderer(IPC.skillsChanged, null))
   onWindowState((s) => sendToRenderer(IPC.windowState, s))

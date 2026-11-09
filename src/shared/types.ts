@@ -503,6 +503,12 @@ export interface AutoContinueSettings {
   enabled: boolean
   /** Text sent as the follow-up user message. Default "Continue." */
   prompt: string
+  /**
+   * When on, a declined reply (a refusal, or text opening with "I can't" and the like)
+   * gets "Continue." sent automatically, a few times in a row at most. Not on the reply
+   * to a chat's first message. The composer's auto-continue button toggles it.
+   */
+  onDecline: boolean
 }
 
 /**
@@ -589,6 +595,42 @@ export interface AppSettings {
   schemaVersion: 1
 }
 
+// MCP servers
+
+/** One server in mcp.json, in the shape Claude Code and Claude Desktop use. Unknown fields are kept. */
+export interface McpServerConfig {
+  /** 'stdio' (default when `command` is set), 'http' (streamable HTTP) or 'sse'. */
+  type?: 'stdio' | 'http' | 'sse'
+  command?: string
+  args?: string[]
+  env?: Record<string, string>
+  cwd?: string
+  url?: string
+  headers?: Record<string, string>
+  /** Relay only: keep the entry but do not connect. */
+  disabled?: boolean
+}
+
+export interface McpServerStatus {
+  name: string
+  transport: 'stdio' | 'http' | 'sse'
+  /** The command line or the URL. */
+  target: string
+  disabled: boolean
+  state: 'off' | 'connecting' | 'connected' | 'error'
+  error?: string
+  /** Names of the server's tools as the server calls them. */
+  tools: string[]
+}
+
+export interface McpInfo {
+  /** Absolute path of mcp.json. */
+  path: string
+  /** The file's text (a default skeleton when it does not exist yet). */
+  text: string
+  servers: McpServerStatus[]
+}
+
 // Custom instructions
 
 export interface InstructionsInfo {
@@ -652,6 +694,8 @@ export interface SkillInfo {
   shadowed?: boolean
   /** Why the AI cannot use it (for example missing front matter). */
   problem?: string
+  /** The Claude Code plugin it comes from (e.g. "remotion"); the UI shows a plugin's skills as one group. */
+  plugin?: string
 }
 
 /** A file inside a skill's folder. */

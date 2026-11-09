@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { agentRunner } from './agent/runner'
 import { chatStore } from './chats'
 import { instructionStore } from './instructions'
+import { mcp } from './mcp'
 import { modelPromptsStore } from './model-prompts'
 import { registerIpc } from './ipc'
 import { providerService } from './providers/service'
@@ -74,6 +75,8 @@ async function start(): Promise<void> {
   registerIpc()
   openMainWindow()
   started = true
+  // MCP servers start in the background; runs wait for them (agent/runner.ts)
+  void mcp.load()
 }
 
 /** A packaged app has no terminal: say why it cannot start instead of vanishing. */
@@ -101,7 +104,8 @@ async function shutdown(): Promise<void> {
     ...ids.map((id) => chatStore.flush(id)),
     settingsStore.flush(),
     flushWindowState(),
-    killLingeringCommands()
+    killLingeringCommands(),
+    mcp.closeAll()
   ])
 }
 
@@ -115,6 +119,7 @@ function endSessionNow(): void {
     console.error('[main] could not save before the session ended', err)
   }
   void killLingeringCommands()
+  void mcp.closeAll()
 }
 
 if (!app.requestSingleInstanceLock()) {

@@ -27,9 +27,10 @@ import type {
   Workflow
 } from '@shared/types'
 import { api } from '../lib/bridge'
+import { afterFirstPrompt, declined } from '../lib/decline'
 import { clearDrafts as clearScratchDrafts } from '../components/scratchpad/model'
 
-export type SettingsTab = 'providers' | 'appearance' | 'agent' | 'skills' | 'about'
+export type SettingsTab = 'providers' | 'appearance' | 'agent' | 'skills' | 'mcp' | 'about'
 
 export interface Notice {
   id: string
@@ -166,6 +167,9 @@ let subscribed = false
 // Auto-continue tracking: at most one automatic retry per chat per user turn,
 // so a provider that keeps 5xx-ing cannot send the retry prompt forever.
 const autoContinuedThisTurn = new Set<ID>()
+/** Automatic "Continue." sends after declines in a row, per chat; the user's own send resets it. */
+const declineStreak = new Map<ID, number>()
+const MAX_DECLINE_CONTINUES = 3
 
 /**
  * Errors that will not benefit from a "Continue." prompt: the model is unreachable,
@@ -338,17 +342,35 @@ export const useApp = create<AppState>((set, get) => {
    */
   const maybeAutoContinue = async (chatId: ID): Promise<void> => {
     const settings = get().settings
-    if (!settings?.agent.autoContinue.enabled) return
-    if (autoContinuedThisTurn.has(chatId)) return
+    const auto = settings?.agent.autoContinue
+    if (!auto?.enabled && !auto?.onDecline) return
 
     const chat = await api.chats.get(chatId).catch(() => null)
     if (!chat) return
-    const last = chat.messages[chat.messages.length - 1]
+    const at = chat.messages.length - 1
+    const last = chat.messages[at]
     if (!last || last.role !== 'assistant') return
+
+    if (auto.onDecline && declined(last) && afterFirstPrompt(chat, at)) {
+      const streak = declineStreak.get(chatId) ?? 0
+      if (streak >= MAX_DECLINE_CONTINUES) {
+        get().pushNotice({ chatId, level: 'warn', text: `The model declined ${streak + 1} times in a row, so auto-continue stopped. Send a message to go on.` })
+        return
+      }
+      declineStreak.set(chatId, streak + 1)
+      get().pushNotice({ chatId, level: 'info', text: 'The model declined. Auto-continuing with "Continue."' })
+      setTimeout(() => {
+        if (get().busy[chatId]) return
+        void startRun(chatId, 'Continue.', []).catch(() => {})
+      }, 400)
+      return
+    }
+
+    if (!auto.enabled || autoContinuedThisTurn.has(chatId)) return
     if (last.status !== 'error') return
     if (!isRecoverableError(last.error ?? '')) return
 
-    const promptRaw = settings.agent.autoContinue.prompt
+    const promptRaw = auto.prompt
     const prompt = promptRaw && promptRaw.trim() ? promptRaw : 'Continue.'
 
     autoContinuedThisTurn.add(chatId)
@@ -634,6 +656,7 @@ export const useApp = create<AppState>((set, get) => {
       await guard(async () => {
         const chat = await get().ensureChat()
         if (!(await syncModel(chat))) return
+        declineStreak.delete(chat.id)
         // Queueing: if the AI is still working, stash the message and clear the
         // draft so the user can type another one. drainQueue() in the status
         // handler will send it when busy goes back to false.
@@ -676,6 +699,7 @@ export const useApp = create<AppState>((set, get) => {
     async sendText(text) {
       const chat = get().activeChat
       if (!chat || chat.id !== get().activeChatId || get().busy[chat.id]) return
+      declineStreak.delete(chat.id)
       await guard(async () => {
         if (await syncModel(chat)) await startRun(chat.id, text, [])
       })

@@ -60,7 +60,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
     },
     autoContinue: {
       enabled: false,
-      prompt: 'Continue.'
+      prompt: 'Continue.',
+      onDecline: false
     },
     autoCompact: {
       enabled: true,
@@ -213,7 +214,8 @@ function mergeAutoContinue(prev: AutoContinueSettings, raw: unknown): AutoContin
   if (!p) return prev
   return {
     enabled: field(p, 'enabled', prev.enabled, bool),
-    prompt: field(p, 'prompt', prev.prompt, text(MAX_AUTO_CONTINUE_CHARS))
+    prompt: field(p, 'prompt', prev.prompt, text(MAX_AUTO_CONTINUE_CHARS)),
+    onDecline: field(p, 'onDecline', prev.onDecline, bool)
   }
 }
 

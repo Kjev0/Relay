@@ -543,7 +543,7 @@ async function readClaudeCodeCreds(forceRefresh = false): Promise<ClaudeCodeCred
 // Anthropic rejects OAuth requests unless the first system block is exactly this string.
 const CLAUDE_CODE_IDENTITY = "You are Claude Code, Anthropic's official CLI for Claude."
 // Server gates OAuth requests on a minimum Claude Code version; keep this at or above it.
-const CLAUDE_CODE_USER_AGENT = 'claude-cli/2.1.280 (external, cli)'
+const CLAUDE_CODE_USER_AGENT = 'claude-cli/2.1.321 (external, cli)'
 
 function headers(ctx: ProviderContext, betas: string[], oauthToken?: string): Record<string, string> {
   const h: Record<string, string> = { 'anthropic-version': API_VERSION, ...configHeaders(ctx) }

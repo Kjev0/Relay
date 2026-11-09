@@ -42,7 +42,9 @@ It is built with Electron, React and TypeScript. The agent loop, tools and provi
 - *Auto-compact the conversation*: before a new turn, if the conversation passes a share of the model's context window (80% by default), older messages are summarized into one note. It uses the token count the provider reported for the last reply, and skips models without a declared context window.
 - *Compact when the context is full*: when the provider answers that the window is full, Relay first retries with a smaller output budget (a high "Max output tokens" setting can overflow a short chat on its own). If the conversation really is full, it summarizes everything so far, including the steps of the reply in progress, and the run carries on. The user's latest message stays word for word.
 
-**Recovering from stops.** Auto-continue (Settings > Agent > Server errors) sends a short prompt after a recoverable server error so the run resumes. When the model declines (a refusal from the provider, or a reply that opens with "I can't", "I won't" and the like), the reply shows a **Continue** button that sends "Continue." in one click. It is not shown on the reply to a chat's first message.
+**Recovering from stops.** Auto-continue (Settings > Agent > Server errors) sends a short prompt after a recoverable server error so the run resumes. When the model declines (a refusal from the provider, or a reply that opens with "I can't", "I won't" and the like), the reply shows a **Continue** button that sends "Continue." in one click. It is not shown on the reply to a chat's first message. The **auto-continue** button in the composer (the fast-forward icon) sends "Continue." automatically after a decline, up to three times in a row; your own next message resets the count.
+
+**MCP servers.** Settings > MCP servers connects Model Context Protocol servers: local ones that run a command, or remote ones over HTTP or SSE. Their tools are offered to the AI as `mcp__<server>__<tool>` and ask before they run, like commands, unless the chat is in Full access. Servers live in `mcp.json` in the same format Claude Code and Claude Desktop use, and **Import from Claude** copies the servers from `~/.claude.json` and Claude Desktop's config. Each server can be switched off or reconnected, and failures show the server's own error output.
 
 **Notifications.** While Relay is in the background it shows a desktop notification when a reply finishes, fails, is declined or needs your approval; clicking it opens the chat. Turn it off in Settings > Agent > Notifications.
 
@@ -63,7 +65,8 @@ It is built with Electron, React and TypeScript. The agent loop, tools and provi
 Relay is meant for both everyday coding and authorized red-team work: model evaluations, jailbreak and refusal testing, and security tooling against systems you are allowed to test. Features that help:
 
 - Any provider or local model, switchable mid-chat to compare behaviour on the same history.
-- The Continue button re-prompts after a decline without retyping.
+- The Continue button re-prompts after a decline without retyping, and the auto-continue toggle does it for you.
+- MCP servers plug in your own tooling, and the ones you already use in Claude import in one click.
 - Edit-and-resend and regenerate to branch a conversation from any point.
 - Full control of the system prompt, per-model prompts and Anthropic prefill.
 - Every chat is a plain JSON file in the data folder, so transcripts are easy to collect and diff.
@@ -117,6 +120,7 @@ Installs from before the app was renamed keep using their existing `Prism` folde
 | `keys.json` | API keys, encrypted with the OS key store |
 | `instructions.md` | Your custom instructions |
 | `model-prompts.json` | Per-model system prompts |
+| `mcp.json` | MCP servers (Claude Code / Claude Desktop format) |
 | `workflows.json` | Ultracode workflows |
 | `skills/<name>/` | Your skills |
 | `chats/<id>.json` | One file per chat |

@@ -104,6 +104,15 @@ const api: PrismAPI = {
     onChanged: (cb) => on(IPC.instructionsChanged, cb)
   },
 
+  mcp: {
+    get: () => invoke(IPC.mcpGet),
+    set: (text) => invoke(IPC.mcpSet, text),
+    setEnabled: (name, enabled) => invoke(IPC.mcpSetEnabled, name, enabled),
+    importFromClaude: () => invoke(IPC.mcpImportClaude),
+    reconnect: (name) => invoke(IPC.mcpReconnect, name),
+    onChanged: (cb) => on(IPC.mcpChanged, cb)
+  },
+
   modelPrompts: {
     list: () => invoke(IPC.modelPromptsList),
     set: (providerId, modelId, entry) => invoke(IPC.modelPromptsSet, providerId, modelId, entry),

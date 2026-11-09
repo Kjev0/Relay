@@ -5,6 +5,7 @@ import { join } from 'node:path'
 //   settings.json
 //   providers.json            provider configs (no secrets)
 //   keys.json                 API keys encrypted with safeStorage
+//   mcp.json                  MCP servers (same shape as Claude Code / Claude Desktop)
 //   instructions.md           custom instructions (plain markdown, editable in any editor)
 //   skills/<name>/SKILL.md    your own skills
 //   chats/<chatId>.json       one file per chat
@@ -39,6 +40,9 @@ export const paths = {
   },
   get modelPrompts() {
     return join(this.root, 'model-prompts.json')
+  },
+  get mcp() {
+    return join(this.root, 'mcp.json')
   },
   get workflows() {
     return join(this.root, 'workflows.json')

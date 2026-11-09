@@ -322,6 +322,7 @@ export function createMockApi(): PrismAPI {
     scratch: channel<{ chatId: ID; files: ScratchFile[] }>(),
     instructions: channel<InstructionsInfo>(),
     modelPrompts: channel<import('@shared/types').ModelPromptsMap>(),
+    mcp: channel<import('@shared/types').McpInfo>(),
     workflows: channel<import('@shared/types').Workflow[]>(),
     skills: channel<null>()
   }
@@ -1137,6 +1138,53 @@ export function createMockApi(): PrismAPI {
       },
       onChanged: (cb) => ev.instructions.on(cb)
     },
+
+    // In-memory stand-in: servers never connect in the browser preview.
+    mcp: (() => {
+      let text = '{\n  "mcpServers": {\n    "filesystem": { "command": "npx", "args": ["-y", "@modelcontextprotocol/server-filesystem", "C:/Users/you/projects"] }\n  }\n}\n'
+      const info = (): import('@shared/types').McpInfo => {
+        const servers = (JSON.parse(text).mcpServers ?? {}) as Record<string, import('@shared/types').McpServerConfig>
+        return {
+          path: `${USER_DATA}/mcp.json`,
+          text,
+          servers: Object.entries(servers).map(([name, c]) => ({
+            name,
+            transport: c.url ? (c.type === 'sse' ? 'sse' : 'http') : 'stdio',
+            target: c.url ?? [c.command, ...(c.args ?? [])].join(' '),
+            disabled: !!c.disabled,
+            state: c.disabled ? 'off' : 'connected',
+            tools: c.disabled ? [] : ['read_file', 'list_directory', 'search_files']
+          }))
+        }
+      }
+      const save = (next: string) => {
+        JSON.parse(next)
+        text = next
+        const i = info()
+        ev.mcp.emit(i)
+        return i
+      }
+      return {
+        async get() {
+          return info()
+        },
+        async set(next: string) {
+          return save(next)
+        },
+        async setEnabled(name: string, enabled: boolean) {
+          const data = JSON.parse(text)
+          if (data.mcpServers?.[name]) data.mcpServers[name].disabled = enabled ? undefined : true
+          return save(`${JSON.stringify(data, null, 2)}\n`)
+        },
+        async importFromClaude() {
+          return { added: [], info: info() }
+        },
+        async reconnect() {
+          return info()
+        },
+        onChanged: (cb: (i: import('@shared/types').McpInfo) => void) => ev.mcp.on(cb)
+      }
+    })(),
 
     modelPrompts: {
       async list() {

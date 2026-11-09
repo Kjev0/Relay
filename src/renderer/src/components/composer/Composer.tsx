@@ -36,6 +36,7 @@ import { ModelPicker } from './ModelPicker'
 import { ModePicker } from './ModePicker'
 import { QueuedChips } from './QueuedChips'
 import { SkillMenu, invokedSkills, slashMatch, useSkills } from './SkillMenu'
+import { AutoContinueButton } from './AutoContinueButton'
 import { UltracodeButton } from './UltracodeButton'
 import { addIncoming, collectDrop, collectPaste, dragHasFiles } from './files'
 
@@ -92,10 +93,11 @@ export function Composer() {
 
   const syncCaret = () => setCaret(inputRef.current?.selectionStart ?? 0)
 
-  const pickSkill = (name: string) => {
+  /** close=false (a plugin row) leaves the token open so the menu lists that plugin's skills. */
+  const pickSkill = (name: string, close = true) => {
     if (!slash) return
     const rest = draft.text.slice(caret).replace(/^\s+/, '')
-    const head = `${slash.prefix}/${name} `
+    const head = `${slash.prefix}/${name}${close ? ' ' : ''}`
     useApp.getState().setDraftText(head + rest)
     setCaret(head.length)
     requestAnimationFrame(() => {
@@ -160,7 +162,8 @@ export function Composer() {
       }
       if ((e.key === 'Enter' && !e.shiftKey) || e.key === 'Tab') {
         e.preventDefault()
-        pickSkill(slash.matches[Math.min(menuActive, n - 1)]!.name)
+        const item = slash.matches[Math.min(menuActive, n - 1)]!
+        pickSkill(item.name, !item.plugin)
         return
       }
       if (e.key === 'Escape') {
@@ -205,7 +208,7 @@ export function Composer() {
 
           <div ref={barRef} className={cx('composer__bar glass glass--3', dragging && 'is-drop')} onMouseDown={onBarMouseDown}>
             {slash && (
-              <SkillMenu id={menuId} match={slash} active={menuActive} onHover={setMenuActive} onPick={(skill) => pickSkill(skill.name)} />
+              <SkillMenu id={menuId} match={slash} active={menuActive} onHover={setMenuActive} onPick={(item) => pickSkill(item.name, !item.plugin)} />
             )}
             {activeChatId && queuedItems.length > 0 && <QueuedChips chatId={activeChatId} items={queuedItems} />}
             {draft.attachments.length > 0 && <AttachmentChips attachments={draft.attachments} />}
@@ -234,6 +237,7 @@ export function Composer() {
               <ModelPicker />
               <ModePicker />
               <UltracodeButton />
+              <AutoContinueButton />
               <EffortPicker />
               <span className="composer__spacer" />
               <ContextMeter />

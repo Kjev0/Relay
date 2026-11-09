@@ -4,8 +4,8 @@
 // (folders or .zip files, also by dropping them here) and edited here; project and Claude Code
 // skills are listed so they can be switched off or read, and are edited in their folders.
 
-import { useCallback, useEffect, useState, type DragEvent } from 'react'
-import { ChevronDown, ChevronRight, FileArchive, FilePlus, FileText, Folder, FolderInput, FolderOpen, Import, Pencil, Plus, Trash2 } from 'lucide-react'
+import { useCallback, useEffect, useState, type DragEvent, type ReactNode } from 'react'
+import { ChevronDown, ChevronRight, FileArchive, FilePlus, FileText, Folder, FolderInput, FolderOpen, Import, Package, Pencil, Plus, Trash2 } from 'lucide-react'
 import type { SkillFile, SkillInfo, SkillSource } from '@shared/types'
 import { api } from '../../lib/bridge'
 import { formatBytes } from '../../lib/format'
@@ -45,7 +45,7 @@ const GROUPS: { source: SkillSource; title: string; empty: string }[] = [
   {
     source: 'claude',
     title: 'Claude Code skills',
-    empty: 'No skills in ~/.claude/skills.'
+    empty: 'No skills in ~/.claude/skills or in your Claude Code plugins.'
   }
 ]
 
@@ -161,7 +161,7 @@ export function SkillsPane() {
         }
       >
         <Section>
-          <Field label="Use skills from Claude Code" description="Also offer the skills in ~/.claude/skills. Your own skills win when two share a name.">
+          <Field label="Use skills from Claude Code" description="Also offer the skills in ~/.claude/skills and those of the Claude Code plugins you have turned on (such as Remotion). Your own skills win when two share a name.">
             <Switch
               aria-label="Use skills from Claude Code"
               checked={includeClaude}
@@ -181,16 +181,25 @@ export function SkillsPane() {
                 <p className="set-skill-empty">{g.empty}</p>
               ) : (
                 <ul className="set-skills">
-                  {list.map((s) => (
-                    <SkillRow
-                      key={s.id}
-                      skill={s}
-                      chatId={chatId}
-                      onOpenFile={(path) => setOpen({ skill: s, path })}
-                      onAddFile={() => setAddingFileTo(s)}
-                      onRemove={() => setRemoving(s)}
-                    />
-                  ))}
+                  {groupByPlugin(list).map((item) => {
+                    const row = (s: SkillInfo) => (
+                      <SkillRow
+                        key={s.id}
+                        skill={s}
+                        chatId={chatId}
+                        onOpenFile={(path) => setOpen({ skill: s, path })}
+                        onAddFile={() => setAddingFileTo(s)}
+                        onRemove={() => setRemoving(s)}
+                      />
+                    )
+                    return 'skills' in item ? (
+                      <PluginRow key={`plugin:${item.plugin}`} plugin={item.plugin} skills={item.skills}>
+                        {item.skills.map(row)}
+                      </PluginRow>
+                    ) : (
+                      row(item)
+                    )
+                  })}
                 </ul>
               )}
             </Section>
@@ -261,6 +270,60 @@ export function SkillsPane() {
         readOnlyReason={open?.skill.source === 'claude' ? 'Read only: a Claude Code skill' : 'Read only: a project skill'}
       />
     </div>
+  )
+}
+
+/** Skills without a plugin as they are, then one entry per plugin holding its skills. */
+function groupByPlugin(list: SkillInfo[]): (SkillInfo | { plugin: string; skills: SkillInfo[] })[] {
+  const plugins = new Map<string, SkillInfo[]>()
+  const loose: SkillInfo[] = []
+  for (const s of list) {
+    if (!s.plugin) loose.push(s)
+    else plugins.set(s.plugin, [...(plugins.get(s.plugin) ?? []), s])
+  }
+  const groups = [...plugins].sort(([a], [b]) => a.localeCompare(b)).map(([plugin, skills]) => ({ plugin, skills }))
+  return [...loose, ...groups]
+}
+
+/** A Claude Code plugin's skills as one row: one switch for all of them, expandable to each skill. */
+function PluginRow({ plugin, skills, children }: { plugin: string; skills: SkillInfo[]; children: ReactNode }) {
+  const [expanded, setExpanded] = useState(false)
+  const on = skills.filter((s) => s.enabled).length
+  const setAll = async (enabled: boolean) => {
+    // one at a time: each call rewrites the disabled list in settings
+    for (const s of skills) if (s.enabled !== enabled) await api.skills.setEnabled(s.id, enabled)
+  }
+  return (
+    <li className="set-skill">
+      <div className="set-skill__row">
+        <button
+          type="button"
+          className="set-skill__toggle"
+          aria-expanded={expanded}
+          aria-label={expanded ? `Hide the skills of ${plugin}` : `Show the skills of ${plugin}`}
+          onClick={() => setExpanded((v) => !v)}
+        >
+          {expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+          <Package size={14} className="set-skill__folder" />
+        </button>
+        <div className="set-skill__main">
+          <div className="set-skill__name">
+            <span className="mono">{plugin}</span>
+            <Badge tone="neutral">{`Plugin · ${skills.length} skill${skills.length === 1 ? '' : 's'}`}</Badge>
+            {on > 0 && on < skills.length && <Badge tone="neutral">{`${on} on`}</Badge>}
+          </div>
+          <p className="set-skill__desc">{skills.map((s) => s.name).join(', ')}</p>
+        </div>
+        <div className="set-skill__actions">
+          <Switch
+            aria-label={on ? `Turn off every skill of ${plugin}` : `Turn on every skill of ${plugin}`}
+            checked={on > 0}
+            onChange={(enabled) => void setAll(enabled).catch(notify)}
+          />
+        </div>
+      </div>
+      {expanded && <ul className="set-skills set-plugin__skills">{children}</ul>}
+    </li>
   )
 }
 
