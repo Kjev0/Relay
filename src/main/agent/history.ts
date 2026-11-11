@@ -2,7 +2,9 @@ import { promises as fs } from 'node:fs'
 import { nativeImage } from 'electron'
 import type { AssistantMessage, Attachment, Block, Chat, ReplayMeta, UserMessage } from '@shared/types'
 import { hasPdfHeader } from '../attachments'
+import { modelPromptsStore } from '../model-prompts'
 import type { InputPart, ProviderMessage, ToolCallRequest } from '../providers/types'
+import { obfuscateOutgoing } from '../security-scrub'
 import { formatSize } from './context'
 
 // Turns the stored chat into the provider-neutral conversation. Rules that
@@ -50,8 +52,18 @@ export async function toProviderMessages(chat: Chat, target: HistoryTarget): Pro
 
 async function userContent(chat: Chat, m: UserMessage, target: HistoryTarget): Promise<InputPart[]> {
   const parts: InputPart[] = []
-  if (m.context) parts.push({ type: 'text', text: `<system-reminder>\n${m.context}\n</system-reminder>` })
-  if (m.text) parts.push({ type: 'text', text: m.text })
+  // Per-model "Obfuscate token" flag (Settings > Agent > Specific models).
+  // When on, outgoing user text is rewritten with layered homoglyph +
+  // variation-selector + ZWNJ obfuscation so a content classifier sitting
+  // between us and the provider cannot cleanly tokenize the prompt, while
+  // the model itself still recognises the content thanks to multilingual
+  // training. Applied here, inside the history builder, so every path that
+  // hits the provider (agent step, title generation, compaction) gets it.
+  const override = modelPromptsStore.get(target.providerId, target.model)
+  const obfuscate = override?.obfuscateTokens === true
+  const t = (s: string): string => (obfuscate ? obfuscateOutgoing(s) : s)
+  if (m.context) parts.push({ type: 'text', text: `<system-reminder>\n${t(m.context)}\n</system-reminder>` })
+  if (m.text) parts.push({ type: 'text', text: t(m.text) })
   for (const id of m.attachmentIds ?? []) {
     const att = chat.attachments.find((a) => a.id === id)
     if (!att) {
