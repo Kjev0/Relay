@@ -39,7 +39,7 @@ export function ModelPromptsView({ onBack }: { onBack: () => void }) {
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [selectedKey, setSelectedKey] = useState<string | null>(null)
-  const [draft, setDraft] = useState<{ text: string; replace: boolean } | null>(null)
+  const [draft, setDraft] = useState<{ text: string; replace: boolean; obfuscateTokens: boolean } | null>(null)
   const [saving, setSaving] = useState(false)
 
   // Load + subscribe to the stored overrides.
@@ -102,7 +102,11 @@ export function ModelPromptsView({ onBack }: { onBack: () => void }) {
       return
     }
     const entry = map[selected.key]
-    setDraft({ text: entry?.text ?? '', replace: entry?.replace ?? false })
+    setDraft({
+      text: entry?.text ?? '',
+      replace: entry?.replace ?? false,
+      obfuscateTokens: entry?.obfuscateTokens ?? false
+    })
   }, [selected, map])
 
   // Filter the sidebar on provider name or model id/label.
@@ -124,7 +128,9 @@ export function ModelPromptsView({ onBack }: { onBack: () => void }) {
   const current = selected ? map[selected.key] : undefined
   const dirty =
     !!draft &&
-    (draft.text !== (current?.text ?? '') || draft.replace !== (current?.replace ?? false))
+    (draft.text !== (current?.text ?? '') ||
+      draft.replace !== (current?.replace ?? false) ||
+      draft.obfuscateTokens !== (current?.obfuscateTokens ?? false))
   const canSave = !!draft && !!selected && dirty && !saving
 
   const save = async () => {
@@ -133,7 +139,8 @@ export function ModelPromptsView({ onBack }: { onBack: () => void }) {
     try {
       const next = await api.modelPrompts.set(selected.providerId, selected.modelId, {
         text: draft.text,
-        replace: draft.replace
+        replace: draft.replace,
+        obfuscateTokens: draft.obfuscateTokens
       })
       setMap(next)
     } catch (err) {
@@ -273,6 +280,17 @@ export function ModelPromptsView({ onBack }: { onBack: () => void }) {
                   id="mp-replace"
                   checked={draft.replace}
                   onChange={(replace) => setDraft({ ...draft, replace })}
+                />
+              </Field>
+              <Field
+                label="Obfuscate token"
+                description="Scrubs the provider's API key out of every error, log line and raw-wire chunk this model produces. Any surviving token-shaped substring gets a zero-width joiner sprinkled through it so content classifiers can't lock onto an sk-… / xox… / JWT pattern. The key still leaves Relay intact over TLS — this only affects what the renderer and the logs can see."
+                htmlFor="mp-obf"
+              >
+                <Switch
+                  id="mp-obf"
+                  checked={draft.obfuscateTokens}
+                  onChange={(obfuscateTokens) => setDraft({ ...draft, obfuscateTokens })}
                 />
               </Field>
               {draft.replace && (

@@ -34,6 +34,7 @@ import { instructionStore } from '../instructions'
 import { mcp } from '../mcp'
 import { modelPromptsStore } from '../model-prompts'
 import { scratchpad } from '../scratchpad'
+import { scrub } from '../security-scrub'
 import { settingsStore } from '../settings'
 import { skillStore } from '../skills'
 import { availableTools, getTool } from '../tools/registry'
@@ -561,6 +562,14 @@ async function runStep(
     ? promptOverride(target.providerId, target.model)
     : modelPromptsStore.get(target.providerId, target.model)
   const overrideText = override?.text?.trim() ? override.text : ''
+  // When the "Obfuscate token" switch is on for this model, every streamed
+  // text / reasoning delta is run through scrub() before it is appended to the
+  // message or sent to the renderer. Provider errors and raw-chunk logs are
+  // scrubbed unconditionally in the HTTP layer; this is the extra pass that
+  // catches the model itself echoing a key back in its visible output.
+  const obfuscate =
+    typeof override === 'object' && override !== null && (override as { obfuscateTokens?: boolean }).obfuscateTokens === true
+  const maybeScrub = (s: string): string => (obfuscate && s ? scrub(s) : s)
   const ultra = settings.agent.ultracode
   // Ultracode routing: when the composer toggle is on, its instructions mode
   // decides the host's system prompt, too. The dispatch engine (helpers across
@@ -669,13 +678,13 @@ async function runStep(
       switch (ev.type) {
         case 'text':
           if (ev.delta) producedVisible = true
-          appendText(message, step, 'text', ev.delta)
+          appendText(message, step, 'text', maybeScrub(ev.delta))
           scheduleEmit(run)
           commitSoon(run)
           break
         case 'reasoning':
           if (ev.delta) producedVisible = true
-          appendText(message, step, 'reasoning', ev.delta)
+          appendText(message, step, 'reasoning', maybeScrub(ev.delta))
           scheduleEmit(run)
           commitSoon(run)
           break

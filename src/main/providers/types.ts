@@ -5,6 +5,8 @@
 // If the service speaks the OpenAI Chat Completions protocol you usually don't
 // need a new provider at all: add a preset in src/main/providers/presets.ts.
 
+import { scrub } from '../security-scrub'
+
 import type { Effort, ModelInfo, ProviderConfig, ProviderDefinitionInfo, Usage } from '@shared/types'
 
 // Normalized conversation sent to providers
@@ -134,7 +136,12 @@ export class ProviderError extends Error {
     /** Provider request id, useful in bug reports. */
     readonly requestId?: string
   ) {
-    super(message)
+    // Scrub any registered API key or token-shaped substring out of the
+    // error message. ProviderError bubbles up through IPC into the renderer
+    // and the chat log — if an adapter accidentally included the Authorization
+    // header text or a raw response body in its message, this is the last line
+    // of defence before it ends up on-screen.
+    super(scrub(message))
     this.name = 'ProviderError'
   }
 

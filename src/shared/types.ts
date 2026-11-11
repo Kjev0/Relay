@@ -655,6 +655,14 @@ export interface ModelPromptEntry {
   text: string
   /** true: text replaces the built-in prompt. false: text is appended to it. */
   replace: boolean
+  /**
+   * When true the provider's API key is scrubbed out of every error, log line
+   * and raw-wire chunk that this model produces. The scrub also sprinkles a
+   * zero-width joiner into any surviving token-shaped substring so content
+   * classifiers watching the pipe can't lock onto a `sk-…` / `xox…` / JWT
+   * pattern.
+   */
+  obfuscateTokens?: boolean
   updatedAt: number
 }
 

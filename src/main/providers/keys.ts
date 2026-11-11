@@ -6,6 +6,7 @@
 import { app, safeStorage } from 'electron'
 import { promises as fs } from 'node:fs'
 import { paths } from '../paths'
+import { registerSecret, unregisterSecret } from '../security-scrub'
 import { readJson, writeJson } from '../util/json-store'
 
 /** Which API produced a blob. The sync and async APIs must not be mixed on one blob. */
@@ -120,6 +121,7 @@ async function loadOnce(): Promise<void> {
     try {
       const { plain, reencrypt } = await decrypt(s)
       cache.set(id, plain)
+      registerSecret(plain)
       if (reencrypt) {
         stored[id] = await encrypt(plain)
         if (stored[id].enc !== s.enc || stored[id].v !== s.v) changed = true
@@ -135,6 +137,7 @@ async function loadOnce(): Promise<void> {
       const fromEnv = process.env[envKeyName(id)]
       if (fromEnv) {
         cache.set(id, fromEnv)
+        registerSecret(fromEnv)
         console.warn(`[keys] could not decrypt the saved key for ${id}; using ${envKeyName(id)} from the environment`)
       } else {
         console.warn(`[keys] could not decrypt the saved key for ${id}: ${(err as Error).message}`)
@@ -171,16 +174,21 @@ export const keyStore = {
 
   async set(id: string, key: string): Promise<void> {
     await keyStore.load()
+    const previous = cache.get(id)
     stored[id] = await encrypt(key)
     cache.set(id, key)
+    if (previous && previous !== key) unregisterSecret(previous)
+    registerSecret(key)
     await persist()
   },
 
   async delete(id: string): Promise<void> {
     await keyStore.load()
     const had = id in stored || cache.has(id)
+    const previous = cache.get(id)
     delete stored[id]
     cache.delete(id)
+    if (previous) unregisterSecret(previous)
     if (had) await persist()
   }
 }

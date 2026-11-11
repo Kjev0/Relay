@@ -192,8 +192,12 @@ export interface PrismAPI {
   modelPrompts: {
     /** Every stored override, keyed by "<providerId>|<modelId>". */
     list(): Promise<ModelPromptsMap>
-    /** Save or replace one entry. Rejects text over MAX_MODEL_PROMPT_CHARS. Empty text removes it. */
-    set(providerId: ID, modelId: string, entry: { text: string; replace: boolean }): Promise<ModelPromptsMap>
+    /** Save or replace one entry. Rejects text over MAX_MODEL_PROMPT_CHARS. Empty text + no obfuscateTokens removes it. */
+    set(
+      providerId: ID,
+      modelId: string,
+      entry: { text: string; replace: boolean; obfuscateTokens?: boolean }
+    ): Promise<ModelPromptsMap>
     /** Drop the entry for one model. No-op when none is stored. */
     remove(providerId: ID, modelId: string): Promise<ModelPromptsMap>
     /** Fires after every list/set/remove. */

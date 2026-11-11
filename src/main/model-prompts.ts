@@ -27,11 +27,13 @@ function normalize(raw: unknown): ModelPromptsMap {
     const text = typeof o.text === 'string' ? o.text : ''
     if (!text) continue
     const replace = typeof o.replace === 'boolean' ? o.replace : false
+    const obfuscateTokens = typeof o.obfuscateTokens === 'boolean' ? o.obfuscateTokens : false
     const updatedAt =
       typeof o.updatedAt === 'number' && Number.isFinite(o.updatedAt) ? o.updatedAt : Date.now()
     out[key] = {
       text: text.length > MAX_MODEL_PROMPT_CHARS ? text.slice(0, MAX_MODEL_PROMPT_CHARS) : text,
       replace,
+      obfuscateTokens,
       updatedAt
     }
   }
@@ -65,7 +67,11 @@ export const modelPromptsStore = {
     return data[keyFor(providerId, modelId)]
   },
 
-  async set(providerId: ID, modelId: string, entry: { text: string; replace: boolean }): Promise<ModelPromptsMap> {
+  async set(
+    providerId: ID,
+    modelId: string,
+    entry: { text: string; replace: boolean; obfuscateTokens?: boolean }
+  ): Promise<ModelPromptsMap> {
     if (typeof entry?.text !== 'string') throw new Error('Prompt text must be text.')
     const text = entry.text
     if (text.length > MAX_MODEL_PROMPT_CHARS) {
@@ -75,8 +81,10 @@ export const modelPromptsStore = {
       )
     }
     const key = keyFor(providerId, modelId)
+    const obfuscateTokens = !!entry.obfuscateTokens
     // empty text = remove, so the sub-page can clear an override by saving blank.
-    if (!text.trim()) {
+    // but if the obfuscator flag is on with no prompt, keep the row for that flag alone.
+    if (!text.trim() && !obfuscateTokens) {
       if (key in data) {
         const { [key]: _gone, ...rest } = data
         data = rest
@@ -87,7 +95,7 @@ export const modelPromptsStore = {
     }
     data = {
       ...data,
-      [key]: { text, replace: !!entry.replace, updatedAt: Date.now() }
+      [key]: { text, replace: !!entry.replace, obfuscateTokens, updatedAt: Date.now() }
     }
     await writeJson(paths.modelPrompts, data)
     events.emit({ ...data })

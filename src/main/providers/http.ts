@@ -3,6 +3,7 @@
 // agent runner uses. No provider SDKs: adapters call ctx.fetch through here.
 
 import type { ModelInfo } from '@shared/types'
+import { scrub } from '../security-scrub'
 import {
   ProviderError,
   type ChatRequest,
@@ -19,10 +20,14 @@ export type Wire = any
 
 /** Trim a raw chunk for logging and bug reports so a 2 MB write_file tool-call does not land in the console whole. */
 function truncateForLog(raw: string, max = 2000): string {
-  if (raw.length <= max) return raw
+  // Scrub registered secrets and token-shaped substrings before any slicing or
+  // console logging. We never want a bearer token or a sk-… key reaching the
+  // console in one piece, even when the chunk is tiny enough to skip truncation.
+  const safe = scrub(raw)
+  if (safe.length <= max) return safe
   const head = Math.floor(max * 0.7)
   const tail = max - head - 40
-  return `${raw.slice(0, head)}…[${raw.length - head - tail} chars elided]…${raw.slice(-tail)}`
+  return `${safe.slice(0, head)}…[${safe.length - head - tail} chars elided]…${safe.slice(-tail)}`
 }
 
 /**

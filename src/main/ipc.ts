@@ -438,7 +438,8 @@ export function registerIpc(): void {
     const o = obj(raw, 'Model prompt')
     const text = str(o.text, 'Prompt text', 4_000_000)
     const replace = typeof o.replace === 'boolean' ? o.replace : false
-    return modelPromptsStore.set(id(providerId), str(modelId, 'Model id', 256), { text, replace })
+    const obfuscateTokens = typeof o.obfuscateTokens === 'boolean' ? o.obfuscateTokens : false
+    return modelPromptsStore.set(id(providerId), str(modelId, 'Model id', 256), { text, replace, obfuscateTokens })
   })
   handle(IPC.modelPromptsRemove, (providerId, modelId) =>
     modelPromptsStore.remove(id(providerId), str(modelId, 'Model id', 256))
