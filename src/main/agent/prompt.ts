@@ -29,7 +29,9 @@ export function buildSystemPrompt(i: PromptInput): string {
   )
 
   const work = [
-    'Work in a loop: gather context (search and read), act (edit, write, run), then verify (re-read the result, run the tests or the build). Keep going until the task is done or you need something only the user can give.',
+    // small local models read the agent-loop line as "every turn must call a tool"
+    'Only call a tool when the request needs files, commands or other outside data. Greetings, small talk and questions you can answer from knowledge get a direct plain-text reply with no tool call.',
+    'For tasks, work in a loop: gather context (search and read), act (edit, write, run), then verify (re-read the result, run the tests or the build). Keep going until the task is done or you need something only the user can give.',
     'Be concise. Lead with the answer or the result. Use Markdown. Refer to code as path:line.',
     'Never invent file contents, paths, APIs or command output. If you are not sure, check with a tool.'
   ]

@@ -184,6 +184,7 @@ function newId(kind: string): string {
 
 function keyRequired(config: ProviderConfig, def: ProviderDefinition): boolean {
   if (config.extra?.claudeCodeAuth === true) return false
+  if (config.extra?.antigravityAuth === true) return false
   return getPreset(config.presetId)?.needsKey ?? def.needsKey
 }
 
@@ -226,7 +227,11 @@ function resolveConfig(config: ProviderConfig, requireKey: boolean): { definitio
   if (!definition) throw new Error(`"${config.name}" uses a provider type this version of Relay does not have (${config.kind}).`)
   const apiKey = keyStore.get(config.id)
   if (requireKey && !apiKey && keyRequired(config, definition)) {
-    throw new Error(`"${config.name}" has no API key. Add one in Settings > Providers.`)
+    const hint =
+      definition.kind === 'gemini'
+        ? ' Or tick "Use Antigravity credentials" to sign in with your Google Antigravity account instead.'
+        : ''
+    throw new Error(`"${config.name}" has no API key. Add one in Settings > Providers.${hint}`)
   }
   return { definition, ctx: { config: structuredClone(config), apiKey, fetch: appFetch } }
 }
