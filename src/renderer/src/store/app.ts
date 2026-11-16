@@ -13,6 +13,7 @@ import type {
   Chat,
   ChatPatch,
   ChatSummary,
+  CollabLane,
   DeepPartial,
   ID,
   ModelInfo,
@@ -110,6 +111,8 @@ interface AppState {
   send(opts?: { skills?: string[] }): Promise<void>
   /** Sends a fixed message in the active chat without touching the draft (the "Continue." button). */
   sendText(text: string): Promise<void>
+  /** `/partner <model>`: send `text` in the active chat directed at one collaboration lane. */
+  sendToLane(text: string, lane: CollabLane): Promise<void>
   /** Remove a queued prompt that hasn't been sent yet. */
   removeQueued(chatId: ID, queuedId: string): void
   stop(): Promise<void>
@@ -117,6 +120,10 @@ interface AppState {
   editAndResend(messageId: ID, text: string): Promise<void>
   respondApproval(toolCallId: string, decision: ApprovalDecision, feedback?: string): Promise<void>
   setModel(choice: ModelChoice): Promise<void>
+  /** The chat's optional second "partner" model. null clears it (collaboration off). */
+  setPartnerModel(choice: ModelChoice | null): Promise<void>
+  /** `/btw`: open a linked "aside" chat off the active one and optionally send `text` in it. */
+  startAside(text: string): Promise<void>
   setPermissionMode(mode: PermissionMode): Promise<void>
 
   // providers
@@ -169,7 +176,6 @@ let subscribed = false
 const autoContinuedThisTurn = new Set<ID>()
 /** Automatic "Continue." sends after declines in a row, per chat; the user's own send resets it. */
 const declineStreak = new Map<ID, number>()
-const MAX_DECLINE_CONTINUES = 3
 
 /**
  * Errors that will not benefit from a "Continue." prompt: the model is unreachable,
@@ -292,12 +298,12 @@ export const useApp = create<AppState>((set, get) => {
   }
 
   /** Starts a run with this input. Throws when main refused to start it. */
-  const startRun = async (chatId: ID, text: string, attachments: Attachment[], skills: string[] = []) => {
+  const startRun = async (chatId: ID, text: string, attachments: Attachment[], skills: string[] = [], lane?: CollabLane) => {
     // A user turn resets the auto-continue allowance for this chat.
     autoContinuedThisTurn.delete(chatId)
     set((s) => ({ busy: { ...s.busy, [chatId]: true } }))
     try {
-      await api.agent.send(chatId, { text, attachmentIds: attachments.map((a) => a.id), ...(skills.length ? { skills } : {}) })
+      await api.agent.send(chatId, { text, attachmentIds: attachments.map((a) => a.id), ...(skills.length ? { skills } : {}), ...(lane ? { lane } : {}) })
     } catch (err) {
       set((s) => ({ busy: { ...s.busy, [chatId]: false } }))
       throw err
@@ -353,7 +359,8 @@ export const useApp = create<AppState>((set, get) => {
 
     if (auto.onDecline && declined(last) && afterFirstPrompt(chat, at)) {
       const streak = declineStreak.get(chatId) ?? 0
-      if (streak >= MAX_DECLINE_CONTINUES) {
+      const maxContinues = auto.maxContinues ?? 3
+      if (streak >= maxContinues) {
         get().pushNotice({ chatId, level: 'warn', text: `The model declined ${streak + 1} times in a row, so auto-continue stopped. Send a message to go on.` })
         return
       }
@@ -705,6 +712,15 @@ export const useApp = create<AppState>((set, get) => {
       })
     },
 
+    async sendToLane(text, lane) {
+      const chat = get().activeChat
+      if (!chat || chat.id !== get().activeChatId || get().busy[chat.id]) return
+      declineStreak.delete(chat.id)
+      await guard(async () => {
+        if (await syncModel(chat)) await startRun(chat.id, text, [], [], lane)
+      })
+    },
+
     async stop() {
       const id = get().activeChatId
       if (id) await guard(() => api.agent.stop(id))
@@ -767,6 +783,35 @@ export const useApp = create<AppState>((set, get) => {
       if (id) await get().updateChat(id, { providerId: choice.providerId, modelId: choice.modelId })
       // also remember it as the default for new chats
       await get().updateSettings({ defaultProviderId: choice.providerId, defaultModelId: choice.modelId })
+    },
+
+    async setPartnerModel(choice) {
+      const id = get().activeChatId
+      if (!id) return
+      // '' clears the partner (see ChatPatch convention); chat-only, no settings default.
+      await get().updateChat(
+        id,
+        choice
+          ? { partnerProviderId: choice.providerId, partnerModelId: choice.modelId }
+          : { partnerProviderId: '', partnerModelId: '' }
+      )
+    },
+
+    async startAside(text) {
+      const { settings, providers, activeChat } = get()
+      const model = resolveModel(null, settings, providers)
+      const chat = await api.chats.create({
+        parentChatId: activeChat?.id,
+        branchLabel: 'aside',
+        title: 'Aside',
+        providerId: model?.providerId,
+        modelId: model?.modelId,
+        folders: activeChat?.folders ?? settings?.defaultFolders ?? []
+      })
+      set((s) => ({ activeChatId: chat.id, activeChat: chat, drafts: { ...s.drafts, [chat.id]: emptyDraft() } }))
+      void get().refreshScratchpad(chat.id)
+      const rest = text.trim()
+      if (rest) await get().sendText(rest)
     },
 
     async setPermissionMode(mode) {

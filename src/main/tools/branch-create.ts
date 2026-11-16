@@ -12,6 +12,8 @@
 
 import type { ID } from '@shared/types'
 import { chatStore } from '../chats'
+import { providerService } from '../providers/service'
+import { settingsStore } from '../settings'
 import { ToolError, type Tool } from './types'
 
 type BranchInput = {
@@ -43,6 +45,11 @@ export const branchCreateTool: Tool<BranchInput> = {
   },
   permission: 'scratchpad',
 
+  enabled: () => {
+    const u = settingsStore.get().agent.ultracode
+    return u.enabled && (u.mode === 'branches' || u.mode === 'both')
+  },
+
   describe: (input) => `Create branch${input.label ? ` "${input.label}"` : ''}`,
 
   validate(raw) {
@@ -64,6 +71,26 @@ export const branchCreateTool: Tool<BranchInput> = {
     if (!parent) return { output: 'Parent chat is gone.', isError: true }
     const providerId = input.providerId ?? parent.providerId
     const modelId = input.modelId ?? parent.modelId
+    // An explicit target must pass the ultracode scope; inheriting the parent's
+    // model is always the current chat's own model, so it needs no check.
+    if (input.providerId) {
+      const provider = providerService.list().find((p) => p.id === providerId && p.enabled)
+      if (!provider || !provider.models.some((m) => m.id === modelId)) {
+        throw new ToolError(`No enabled provider+model "${providerId}|${modelId}". Pass a real enabled provider id and one of its model ids.`)
+      }
+      const u = settingsStore.get().agent.ultracode
+      const allowed =
+        u.scope === 'everything' ||
+        (u.scope === 'models' && u.allowedModels.includes(`${providerId}|${modelId}`)) ||
+        (u.scope === 'providers' && u.allowedProviders.includes(input.providerId))
+      if (!allowed) {
+        const list = u.scope === 'models' ? u.allowedModels : u.allowedProviders
+        const allowedText = list.length ? list.join(', ') : '(empty — nothing may be dispatched)'
+        throw new ToolError(
+          `Ultracode scope ("${u.scope}") does not allow dispatching to ${providerId}|${modelId}. Allowed: ${allowedText}.`
+        )
+      }
+    }
     const label = (input.label ?? '').trim() || `Branch of ${parent.title}`
     const title = (input.title ?? label).slice(0, 200)
     const branch = await chatStore.create({

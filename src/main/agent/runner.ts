@@ -7,12 +7,14 @@ import type {
   Attachment,
   Block,
   Chat,
+  CollabLane,
   ID,
   ModelInfo,
   ProviderConfig,
   ProviderDefinitionInfo,
   SkillInfo,
   TodoItem,
+  UltracodeSettings,
   Usage,
   UserMessage
 } from '@shared/types'
@@ -43,7 +45,7 @@ import { Emitter } from '../util/emitter'
 import { requestAttention } from '../window'
 import { compactIfNeeded, compactOnOverflow } from './compact'
 import { buildContext, type InvokedSkill } from './context'
-import { toProviderMessages } from './history'
+import { flattenForLane, toProviderMessages } from './history'
 import { decide, type PermissionDecision } from './permissions'
 import { buildSystemPrompt } from './prompt'
 import { generateTitle } from './title'
@@ -85,11 +87,30 @@ const COMMIT_INTERVAL_MS = 2000
 /** The same call this many times in a row is refused (report 06, section 3.2). */
 const MAX_IDENTICAL_CALLS = 3
 
+type CollabPhase = 'plan' | 'execute' | 'review'
+
+/** Set on a Target during a two-model collaboration turn; drives the system-prompt addendum. */
+interface CollabRole {
+  role: 'start' | 'partner'
+  /** The model producing this turn. */
+  selfLabel: string
+  /** The other model (it produced the turn immediately above). */
+  partnerLabel: string
+  phase: CollabPhase
+}
+
 interface Target {
   providerId: ID
   model: string
   info?: ModelInfo
+  /** Present only while this turn is part of a start-model + partner collaboration. */
+  collabRole?: CollabRole
+  /** Which lane this turn runs as; drives lane-aware history (the other lane folds into user turns). */
+  collabLane?: CollabLane
 }
+
+/** How many concurrent review rounds a collaboration runs after the initial plan+execute (cost ceiling). */
+const MAX_COLLAB_ROUNDS = 4
 
 interface Approval {
   decision: ApprovalDecision
@@ -119,6 +140,10 @@ interface Run {
   maxTokensBoost?: number
   /** Step at which the run last compacted on overflow; a second overflow there is final. */
   compactedAt?: number
+  /** True for a collaboration lane run (registered in collabRuns, busy managed at the session level). */
+  collab?: boolean
+  /** Registry key for a collaboration run: `${chatId}#${lane}`. */
+  key?: string
 }
 
 /** Output budget a cut-off step may grow to when the model declares no limit of its own. */
@@ -128,6 +153,10 @@ const BOOST_CEILING = 64_000
 const MIN_RETRY_TOKENS = 1024
 
 const runs = new Map<ID, Run>()
+/** Concurrent collaboration lane runs, keyed `${chatId}#${lane}` (two can be live on one chat at once). */
+const collabRuns = new Map<string, Run>()
+/** Abort controller per chat that is mid two-model collaboration (stops launching further turns). */
+const collabControllers = new Map<ID, AbortController>()
 /** Every run that has not finished yet, including ones stop() detached. */
 const unsettled = new Set<{ chatId: ID; done: Promise<void> }>()
 /** Files the model has read, per chat. Kept in memory for the app session. */
@@ -147,7 +176,7 @@ chatStore.onHistoryCut((chatId) => readStates.delete(chatId))
 
 export const agentRunner: AgentRunner = {
   async send(chatId, input) {
-    if (runs.has(chatId)) throw new Error('This chat is still working. Stop it or wait for it to finish.')
+    if (runs.has(chatId) || collabControllers.has(chatId)) throw new Error('This chat is still working. Stop it or wait for it to finish.')
     const chat = requireChat(chatId)
     const text = typeof input?.text === 'string' ? input.text : ''
     const ids = Array.isArray(input?.attachmentIds) ? input.attachmentIds : []
@@ -168,6 +197,7 @@ export const agentRunner: AgentRunner = {
       skills,
       invoked
     })
+    const lane = input?.lane === 'start' || input?.lane === 'partner' ? input.lane : undefined
     const message: UserMessage = {
       id: randomUUID(),
       role: 'user',
@@ -175,7 +205,8 @@ export const agentRunner: AgentRunner = {
       text,
       attachmentIds: attachments.map((a) => a.id),
       ...(built.context ? { context: built.context } : {}),
-      contextState: built.state
+      contextState: built.state,
+      ...(lane ? { lane } : {})
     }
     chat.messages.push(message)
     if (!chat.providerId || !chat.modelId) {
@@ -191,7 +222,7 @@ export const agentRunner: AgentRunner = {
     chat.updatedAt = Date.now()
     chatStore.save(chat)
     events.emit({ type: 'message', chatId, message })
-    start(chat, target)
+    dispatch(chat, target, lane)
     if (needsTitle) {
       const first = chat.messages.find((m): m is UserMessage => m.role === 'user') ?? message
       // fire-and-forget: a slow or failing title must never hold up the real run
@@ -200,7 +231,7 @@ export const agentRunner: AgentRunner = {
   },
 
   async regenerate(chatId) {
-    if (runs.has(chatId)) throw new Error('This chat is still working. Stop it or wait for it to finish.')
+    if (runs.has(chatId) || collabControllers.has(chatId)) throw new Error('This chat is still working. Stop it or wait for it to finish.')
     const chat = requireChat(chatId)
     let last = -1
     for (let i = chat.messages.length - 1; i >= 0; i--) {
@@ -245,10 +276,12 @@ export const agentRunner: AgentRunner = {
     chat.updatedAt = Date.now()
     chatStore.save(chat)
     events.emit({ type: 'message', chatId, message: refreshed })
-    start(chat, target)
+    dispatch(chat, target)
   },
 
   stop(chatId) {
+    // End the collaboration loop first so no further turns are launched after this one.
+    collabControllers.get(chatId)?.abort()
     const run = runs.get(chatId)
     if (!run) return
     run.controller.abort()
@@ -268,8 +301,18 @@ export const agentRunner: AgentRunner = {
   },
 
   respondApproval(chatId, toolCallId, decision, feedback) {
-    const run = runs.get(chatId)
-    const settle = run?.approvals.get(toolCallId)
+    let run = runs.get(chatId)
+    let settle = run?.approvals.get(toolCallId)
+    if (!settle) {
+      // A collaboration runs two lanes at once; the waiting call may be in either.
+      for (const r of collabRuns.values()) {
+        if (r.chatId === chatId && r.approvals.has(toolCallId)) {
+          run = r
+          settle = r.approvals.get(toolCallId)
+          break
+        }
+      }
+    }
     if (!run || !settle) return
     run.approvals.delete(toolCallId)
     const safe: ApprovalDecision = decision === 'allow' || decision === 'allow-always' ? decision : 'deny'
@@ -278,7 +321,7 @@ export const agentRunner: AgentRunner = {
   },
 
   isBusy(chatId) {
-    return runs.has(chatId)
+    return runs.has(chatId) || collabControllers.has(chatId)
   },
 
   async whenSettled(chatIds, limitMs) {
@@ -300,7 +343,8 @@ export const agentRunner: AgentRunner = {
 
 // Run lifecycle
 
-function start(chat: Chat, target: Target): void {
+/** Append a fresh streaming assistant message for this target, register its run, and mark the chat busy. */
+function makeRun(chat: Chat, target: Target): Run {
   const message: AssistantMessage = {
     id: randomUUID(),
     role: 'assistant',
@@ -329,12 +373,355 @@ function start(chat: Chat, target: Target): void {
   chatStore.setBusy(chat.id, true)
   events.emit({ type: 'status', chatId: chat.id, busy: true })
   emitNow(run)
+  return run
+}
+
+/** Begin answering the latest turn: a two-model collaboration when a partner is set, else one model. */
+function dispatch(chat: Chat, target: Target, lane?: CollabLane): void {
+  // Collaboration runs whenever the chat has a usable partner model. The Agents
+  // "Collaboration" setting gates whether the partner picker is shown at all; once a
+  // partner is chosen for a chat, both models work on every turn.
+  const hasPartner = !!(chat.partnerProviderId && chat.partnerModelId)
+  const partner = hasPartner ? resolvePartnerTarget(chat, target) : undefined
+  if (!partner) {
+    // A partner is configured but could not be resolved: say why instead of silently
+    // running a single model (this is what made "one of the agents" look dead).
+    if (hasPartner) {
+      notice(
+        chat.id,
+        'warn',
+        `The partner model "${chat.partnerModelId}" could not be used — its provider may be turned off or removed, or it is the same as the start model. Running ${target.model} only.`
+      )
+    }
+    start(chat, target)
+    return
+  }
+  if (lane) startDirectedLane(chat.id, lane, target, partner)
+  else startCollaboration(chat.id, target, partner)
+}
+
+function start(chat: Chat, target: Target): void {
+  const run = makeRun(chat, target)
   const entry = {
     chatId: chat.id,
     done: execute(run, target).catch((err) => console.error('[agent] run crashed', err))
   }
   unsettled.add(entry)
   void entry.done.finally(() => unsettled.delete(entry))
+}
+
+// Two-model collaboration, run SIMULTANEOUSLY. First the start model decides the
+// division of work and writes a to-do list for the partner (phase 'plan'). Then
+// both models run concurrently — the partner works the list while the start model
+// oversees and does its own part — repeating review rounds until both end a turn
+// with <DONE> or MAX_COLLAB_ROUNDS is reached. Each lane is an ordinary single-model
+// run (own provider identity, own per-model system prompt) tagged with its lane;
+// lane-aware history (flattenForLane) lets each model see the other's turns as input.
+
+/** Register a new assistant message + run for one collaboration lane (busy is managed at the session level). */
+function makeCollabRun(chat: Chat, target: Target, lane: CollabLane): Run {
+  const key = `${chat.id}#${lane}`
+  const message: AssistantMessage = {
+    id: randomUUID(),
+    role: 'assistant',
+    createdAt: Date.now(),
+    providerId: target.providerId,
+    model: target.model,
+    lane,
+    blocks: [],
+    status: 'streaming'
+  }
+  chat.messages.push(message)
+  chat.updatedAt = Date.now()
+  chatStore.save(chat)
+  const run: Run = {
+    chatId: chat.id,
+    controller: new AbortController(),
+    message,
+    approvals: new Map(),
+    streamingCalls: new Set(),
+    endAfterStep: false,
+    released: false,
+    lastEmit: 0,
+    lastCommit: Date.now(),
+    collab: true,
+    key
+  }
+  collabRuns.set(key, run)
+  emitNow(run)
+  return run
+}
+
+/** Shared collaboration-session scaffolding: one abort controller, the busy flag, and unsettled tracking. */
+function runCollabSession(chatId: ID, body: (signal: AbortSignal) => Promise<void>): void {
+  const controller = new AbortController()
+  collabControllers.set(chatId, controller)
+  chatStore.setBusy(chatId, true)
+  events.emit({ type: 'status', chatId, busy: true })
+  const entry = {
+    chatId,
+    done: body(controller.signal)
+      .catch((err) => console.error('[agent] collaboration crashed', err))
+      .finally(() => {
+        if (collabControllers.get(chatId) === controller) collabControllers.delete(chatId)
+        chatStore.setBusy(chatId, false)
+        events.emit({ type: 'status', chatId, busy: false })
+        chatStore.flush(chatId).catch((err) => console.error('[agent] could not save chat', err))
+      })
+  }
+  unsettled.add(entry)
+  void entry.done.finally(() => unsettled.delete(entry))
+}
+
+function startCollaboration(chatId: ID, startTarget: Target, partnerTarget: Target): void {
+  runCollabSession(chatId, (signal) => runCollaboration(chatId, startTarget, partnerTarget, signal))
+}
+
+/** `/partner <model>`: only the directed model answers (a one-lane turn). */
+function startDirectedLane(chatId: ID, lane: CollabLane, startTarget: Target, partnerTarget: Target): void {
+  const base = lane === 'start' ? startTarget : partnerTarget
+  const other = lane === 'start' ? partnerTarget : startTarget
+  // The user's directed message is already the cue, so no relay is inserted.
+  runCollabSession(chatId, (signal) => runLaneResilient(chatId, base, other, lane, 'review', signal, false).then(() => {}))
+}
+
+async function runCollaboration(
+  chatId: ID,
+  startTarget: Target,
+  partnerTarget: Target,
+  signal: AbortSignal
+): Promise<void> {
+  const label = (lane: CollabLane): string => (lane === 'start' ? startTarget.model : partnerTarget.model)
+  const down = new Set<CollabLane>()
+  /** A lane whose API just failed drops out; its still-live partner is told it is now alone. */
+  const markDown = (lane: CollabLane): void => {
+    if (down.has(lane)) return
+    down.add(lane)
+    const survivor: CollabLane = lane === 'start' ? 'partner' : 'start'
+    if (!down.has(survivor)) announceDown(chatId, survivor, label(lane), label(survivor))
+  }
+
+  const fresh = !hasCollabHistory(chatId)
+  if (fresh) {
+    // Phase 0: the start model decides the split and writes the partner's to-do list.
+    const plan = await runLaneResilient(chatId, startTarget, partnerTarget, 'start', 'plan', signal, false)
+    if (signal.aborted) return
+    if (plan.errored) markDown('start') // the start model died planning; the partner carries on alone
+    else if (!plan.ok) return
+  }
+
+  for (let round = 0; round < MAX_COLLAB_ROUNDS; round++) {
+    if (signal.aborted) break
+    const lanes: Array<{ lane: CollabLane; base: Target; other: Target; phase: CollabPhase }> = []
+    if (!down.has('start')) lanes.push({ lane: 'start', base: startTarget, other: partnerTarget, phase: 'review' })
+    if (!down.has('partner')) {
+      // On the first round of a fresh collaboration the partner executes the list; after that it reviews.
+      const phase: CollabPhase = fresh && round === 0 ? 'execute' : 'review'
+      lanes.push({ lane: 'partner', base: partnerTarget, other: startTarget, phase })
+    }
+    if (!lanes.length) break // both models are down
+    const results = await Promise.all(
+      lanes.map((l) => runLaneResilient(chatId, l.base, l.other, l.lane, l.phase, signal, true))
+    )
+    if (signal.aborted) break
+    lanes.forEach((l, i) => {
+      if (results[i].errored) markDown(l.lane)
+    })
+    // Finish when every lane that is still live declared <DONE> this round.
+    const liveUnfinished = lanes.some((l, i) => !down.has(l.lane) && !results[i].done)
+    if (!liveUnfinished) break
+  }
+}
+
+interface LaneResult {
+  ok: boolean
+  done: boolean
+  /** The model refused this turn (stopReason 'refusal'). */
+  declined: boolean
+  /** The turn failed with a provider/API error. */
+  errored: boolean
+}
+
+/** Run one lane's turn to completion. `cue` inserts a lane-tagged relay handoff first (skip for a directed send). */
+async function runLaneTurn(
+  chatId: ID,
+  base: Target,
+  other: Target,
+  lane: CollabLane,
+  phase: CollabPhase,
+  signal: AbortSignal,
+  cue: boolean
+): Promise<LaneResult> {
+  if (signal.aborted) return { ok: false, done: false, declined: false, errored: false }
+  const chat = chatStore.get(chatId)
+  if (!chat) return { ok: false, done: false, declined: false, errored: false }
+  if (cue) appendRelay(chat, lane, phase, other.model)
+  const target: Target = {
+    ...base,
+    collabLane: lane,
+    collabRole: { role: lane, selfLabel: base.model, partnerLabel: other.model, phase }
+  }
+  const run = makeCollabRun(chat, target, lane)
+  const onAbort = (): void => run.controller.abort()
+  signal.addEventListener('abort', onAbort)
+  try {
+    await execute(run, target)
+  } finally {
+    signal.removeEventListener('abort', onAbort)
+  }
+  const m = run.message
+  return {
+    ok: m.status === 'done',
+    done: hasDoneMarker(m),
+    declined: m.stopReason === 'refusal',
+    errored: m.status === 'error'
+  }
+}
+
+/**
+ * Run a lane turn, and on a decline (or a recoverable API error, when auto-continue
+ * is on) send "Continue." to THAT lane only and retry — never the other lane — up to
+ * the decline-continue limit. Lets a stuck model recover without disturbing its partner.
+ */
+async function runLaneResilient(
+  chatId: ID,
+  base: Target,
+  other: Target,
+  lane: CollabLane,
+  phase: CollabPhase,
+  signal: AbortSignal,
+  cue: boolean
+): Promise<LaneResult> {
+  const auto = settingsStore.get().agent.autoContinue
+  const max = Math.max(0, auto.maxContinues ?? 3)
+  const prompt = auto.prompt?.trim() ? auto.prompt : 'Continue.'
+  let r = await runLaneTurn(chatId, base, other, lane, phase, signal, cue)
+  let n = 0
+  while (!signal.aborted && n < max && ((r.declined && auto.onDecline) || (r.errored && auto.enabled))) {
+    n++
+    appendDirectedContinue(chatId, lane, prompt)
+    r = await runLaneTurn(chatId, base, other, lane, phase, signal, false)
+  }
+  return r
+}
+
+/** A lane-tagged "Continue." nudge sent to one lane only (the declining/erroring model). */
+function appendDirectedContinue(chatId: ID, lane: CollabLane, text: string): void {
+  const chat = chatStore.get(chatId)
+  if (!chat) return
+  const message: UserMessage = {
+    id: randomUUID(),
+    role: 'user',
+    createdAt: Date.now(),
+    text,
+    attachmentIds: [],
+    relay: true,
+    lane
+  }
+  chat.messages.push(message)
+  chat.updatedAt = Date.now()
+  chatStore.save(chat)
+  events.emit({ type: 'message', chatId: chat.id, message })
+}
+
+/** Tell the surviving lane that its partner's API went down and it is now working alone. */
+function announceDown(chatId: ID, survivor: CollabLane, deadLabel: string, survivorLabel: string): void {
+  const chat = chatStore.get(chatId)
+  if (!chat) return
+  const message: UserMessage = {
+    id: randomUUID(),
+    role: 'user',
+    createdAt: Date.now(),
+    text: `Your partner (${deadLabel}) is down — its API errored and it has stopped. You are now working ALONE. Finish the whole task yourself and end with <DONE> when complete.`,
+    attachmentIds: [],
+    relay: true,
+    lane: survivor
+  }
+  chat.messages.push(message)
+  chat.updatedAt = Date.now()
+  chatStore.save(chat)
+  events.emit({ type: 'message', chatId: chat.id, message })
+  notice(chatId, 'warn', `${deadLabel} stopped (API error). ${survivorLabel} is continuing alone.`)
+}
+
+/** True once at least one collaboration turn has been produced in this chat (skip re-planning on follow-ups). */
+function hasCollabHistory(chatId: ID): boolean {
+  const chat = chatStore.get(chatId)
+  return !!chat?.messages.some((m) => m.role === 'assistant' && !!m.lane)
+}
+
+/** A slim, lane-tagged user turn cueing one lane's next move (only that lane sees it; keeps provider alternation valid). */
+function appendRelay(chat: Chat, lane: CollabLane, phase: CollabPhase, otherLabel: string): void {
+  const message: UserMessage = {
+    id: randomUUID(),
+    role: 'user',
+    createdAt: Date.now(),
+    text: relayText(phase, otherLabel),
+    attachmentIds: [],
+    relay: true,
+    lane
+  }
+  chat.messages.push(message)
+  chat.updatedAt = Date.now()
+  chatStore.save(chat)
+  events.emit({ type: 'message', chatId: chat.id, message })
+}
+
+function relayText(phase: CollabPhase, otherLabel: string): string {
+  if (phase === 'execute') {
+    return `Your partner (${otherLabel}) wrote a to-do list for you above. Work through your assigned items now with your tools while your partner works in parallel. Report progress as you go; you can address your partner directly.`
+  }
+  return `Your partner (${otherLabel}) is working in parallel. Review the latest progress on both sides — what is done, what remains — then continue your part and coordinate. End your message with <DONE> when your side is complete.`
+}
+
+/** The collaboration role instructions appended to this turn's system prompt (after the per-model prompt). */
+function collabSystem(role: CollabRole): string {
+  const common =
+    'You are collaborating with a second AI model, working SIMULTANEOUSLY. You can see the other model’s turns (they appear as messages from your partner). Build on each other’s work, stay concise, coordinate, and never redo work the other has already done.'
+  if (role.phase === 'plan') {
+    return `${common}\n\nYou are the START model (${role.selfLabel}); your partner is ${role.partnerLabel}. FIRST, in this turn, write a short, concrete TO-DO LIST dividing the work: which items you will do and which the partner must do (a clear checklist). Keep this planning turn brief and DO NOT start the actual work yet — the partner begins the moment you post the list, and you then work your own items in parallel next.`
+  }
+  if (role.phase === 'execute') {
+    return `${common}\n\nYou are the PARTNER model (${role.selfLabel}), working in parallel with ${role.partnerLabel}. Do the to-do items assigned to you above, using your tools. You both work at once and can see each other’s progress, so coordinate and avoid duplicating the start model’s work.`
+  }
+  return `${common}\n\nYou are the ${role.role === 'start' ? 'START' : 'PARTNER'} model (${role.selfLabel}); your partner is ${role.partnerLabel}. Review both sides’ latest progress, continue your part, and coordinate. End your message with the token <DONE> when your side is complete.`
+}
+
+/** System-prompt block (ultracode on) telling the model to orchestrate proactively, within its scope. */
+function ultracodeAwareness(ultra: UltracodeSettings): string {
+  const parts: string[] = [
+    'ULTRACODE IS ON. You can orchestrate your own work across helpers — proactively, without being asked. Decide for yourself when a task is large, parallel, or multi-step enough to warrant setting up a workflow or dispatching a helper, and do it rather than waiting for the user to request it.'
+  ]
+  if (ultra.mode === 'workflows' || ultra.mode === 'both') {
+    parts.push(
+      'Use the workflow_write tool to lay out a multi-step plan as a task list (name, description, tasks) that the user watches in the Scratchpad’s Workflows tab, and keep it updated as the work progresses.'
+    )
+  }
+  if (ultra.mode === 'branches' || ultra.mode === 'both') {
+    parts.push('Use the branch_create tool to spin off a helper branch chat for a sub-task when parallel or isolated work helps.')
+  }
+  if (ultra.scope === 'everything') {
+    parts.push('You may dispatch helpers to any enabled model.')
+  } else if (ultra.scope === 'models') {
+    parts.push(
+      `You may ONLY dispatch helpers to these exact models (providerId|modelId): ${ultra.allowedModels.length ? ultra.allowedModels.join(', ') : '(none are configured — do not dispatch to another model)'}. Requests outside this list are rejected.`
+    )
+  } else {
+    parts.push(
+      `You may ONLY dispatch helpers to models from these providers: ${ultra.allowedProviders.length ? ultra.allowedProviders.join(', ') : '(none are configured — do not dispatch to another provider)'}. Requests outside this list are rejected.`
+    )
+  }
+  parts.push(`Run at most ${ultra.agentLimit} helper${ultra.agentLimit === 1 ? '' : 's'} at a time.`)
+  return parts.join('\n')
+}
+
+/** True when the model closed its turn with the agreed completion marker. */
+function hasDoneMarker(message: AssistantMessage): boolean {
+  for (let i = message.blocks.length - 1; i >= 0; i--) {
+    const b = message.blocks[i]
+    if (b.type === 'text' && b.text.includes('<DONE>')) return true
+  }
+  return false
 }
 
 async function execute(run: Run, target: Target): Promise<void> {
@@ -514,7 +901,8 @@ function finish(run: Run): void {
   const present = commit(run)
   if (!run.released) release(run)
   else if (present) emitNow(run)
-  if (present) notifyEnd(run)
+  // One collaboration can finish several lane runs; the session-level notice covers it.
+  if (present && !run.collab) notifyEnd(run)
 }
 
 function release(run: Run): void {
@@ -522,6 +910,13 @@ function release(run: Run): void {
   if (run.emitTimer) {
     clearTimeout(run.emitTimer)
     run.emitTimer = undefined
+  }
+  if (run.collab) {
+    // A collaboration lane: drop it from the lane registry; busy stays owned by the session.
+    if (run.key && collabRuns.get(run.key) === run) collabRuns.delete(run.key)
+    emitNow(run)
+    chatStore.flush(run.chatId).catch((err) => console.error('[agent] could not save chat', err))
+    return
   }
   if (runs.get(run.chatId) === run) runs.delete(run.chatId)
   emitNow(run)
@@ -594,9 +989,19 @@ async function runStep(
   } else {
     system = builtIn
   }
+  // Ultracode on: make the model proactively aware it can orchestrate (workflows / helper
+  // branches) without being asked, and spell out the scope rules it must stay within.
+  if (ultra.enabled) system = `${system}\n\n${ultracodeAwareness(ultra)}`
+  // During a two-model collaboration, append this turn's role instructions after
+  // the per-model prompt, so each model keeps its own system prompt and identity
+  // and additionally knows whether it is planning, executing, or reviewing.
+  if (target.collabRole) system = `${system}\n\n${collabSystem(target.collabRole)}`
   const promptKey = createHash('sha256').update(system).update('\u0000').update(JSON.stringify(specs)).digest('hex').slice(0, 16)
   const view: Chat = { ...chat, messages: chat.messages.map((m) => (m.id === message.id ? message : m)) }
-  const messages = await toProviderMessages(view, {
+  // In a collaboration, fold the other lane's turns into user messages so this model
+  // sees its partner's work as input and the transcript keeps valid user/assistant alternation.
+  const historyChat = target.collabLane ? flattenForLane(view, target.collabLane) : view
+  const messages = await toProviderMessages(historyChat, {
     providerId: target.providerId,
     model: target.model,
     vision: target.info?.vision,
@@ -1226,6 +1631,11 @@ function resolveTarget(chat: Chat): Target {
   if (!providerId || !model) {
     throw new Error('No model is selected. Add a provider in Settings > Providers, then pick a model.')
   }
+  return targetFor(providerId, model)
+}
+
+/** Resolve a provider config + model info into a Target (throws the same messages resolveTarget shows). */
+function targetFor(providerId: ID, model: string): Target {
   const config: ProviderConfig | undefined = providerService.get(providerId)
   if (!config) throw new Error('The provider for this chat was removed. Pick another model.')
   if (!config.enabled) throw new Error(`${config.name} is turned off. Turn it on in Settings > Providers or pick another model.`)
@@ -1236,6 +1646,23 @@ function resolveTarget(chat: Chat): Target {
       .find((d: ProviderDefinitionInfo) => d.kind === config.kind)
       ?.defaultModels.find((m: ModelInfo) => m.id === model)
   return { providerId, model, info }
+}
+
+/**
+ * The partner Target for a collaboration, or undefined for a normal single-model
+ * run: when no partner is set, when it is the same model as the start, or when
+ * the partner provider/model can no longer be resolved (degrade gracefully).
+ */
+function resolvePartnerTarget(chat: Chat, startTarget: Target): Target | undefined {
+  const providerId = chat.partnerProviderId
+  const model = chat.partnerModelId
+  if (!providerId || !model) return undefined
+  if (providerId === startTarget.providerId && model === startTarget.model) return undefined
+  try {
+    return targetFor(providerId, model)
+  } catch {
+    return undefined
+  }
 }
 
 function outputBudget(settings: AppSettings, info: ModelInfo | undefined): number {

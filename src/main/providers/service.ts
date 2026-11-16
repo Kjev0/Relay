@@ -184,6 +184,7 @@ function newId(kind: string): string {
 
 function keyRequired(config: ProviderConfig, def: ProviderDefinition): boolean {
   if (config.extra?.claudeCodeAuth === true) return false
+  if (config.extra?.codexAuth === true) return false
   if (config.extra?.antigravityAuth === true) return false
   return getPreset(config.presetId)?.needsKey ?? def.needsKey
 }

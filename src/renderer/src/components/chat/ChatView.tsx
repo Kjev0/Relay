@@ -12,6 +12,7 @@ import { useApp } from '../../store/app'
 import { afterFirstPrompt } from '../../lib/decline'
 import { AssistantMessage } from './AssistantMessage'
 import { UserMessage } from './UserMessage'
+import { CollabSplit } from './CollabSplit'
 import { Welcome } from './Welcome'
 import './chat.css'
 
@@ -145,17 +146,28 @@ function Transcript({ chat, busy }: { chat: Chat; busy: boolean }) {
         onKeyDown={onActed}
       >
         <div ref={columnRef} className="chat__column" role="log" aria-label="Conversation" aria-live="off">
-          {chat.messages.map((m, i) =>
-            m.role === 'user' ? (
-              <UserMessage
-                key={m.id}
-                message={m}
-                chatId={chat.id}
-                attachments={chat.attachments}
-                busy={busy}
-                animate={!initialIds.has(m.id)}
-              />
-            ) : (
+          {chat.messages.map((m, i) => {
+            if (m.role === 'user') {
+              // the collaboration loop's synthetic handoff reads as a quiet divider, not a bubble
+              if (m.relay) {
+                return (
+                  <div className="chat__relay" key={m.id}>
+                    <span>{m.text}</span>
+                  </div>
+                )
+              }
+              return (
+                <UserMessage
+                  key={m.id}
+                  message={m}
+                  chatId={chat.id}
+                  attachments={chat.attachments}
+                  busy={busy}
+                  animate={!initialIds.has(m.id)}
+                />
+              )
+            }
+            return (
               <AssistantMessage
                 key={m.id}
                 message={m}
@@ -166,7 +178,7 @@ function Transcript({ chat, busy }: { chat: Chat; busy: boolean }) {
                 busy={busy}
               />
             )
-          )}
+          })}
         </div>
       </div>
       {showJump && (
@@ -189,6 +201,11 @@ export function ChatView() {
         <Welcome />
       </div>
     )
+  }
+  // in a two-model collaboration, watch both models side by side; a fresh mount when the partner is
+  // set lets the split animate in. Empty chats fall through to the welcome.
+  if (chat.partnerModelId && chat.messages.length > 0) {
+    return <CollabSplit key={`${chat.id}:split`} chat={chat} busy={busy} />
   }
   // keyed by chat so scroll position, expanded rows and the hand-off bookkeeping reset per chat;
   // an empty chat mounts it too, so its first message still rises out of the composer

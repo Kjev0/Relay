@@ -33,8 +33,21 @@ import { settingsStore } from '../settings'
 import { contextBreakdown } from './context-usage'
 import { toProviderMessages } from './history'
 
-/** Compaction summary budget in output tokens; enough for a dense recap, small enough to never dominate. */
-const SUMMARY_MAX_TOKENS = 8_000
+/** Hard ceiling on the compaction summary budget regardless of the "compact down to %" setting. */
+const SUMMARY_MAX_TOKENS = 32_000
+/** Floor on the summary budget so a tiny window still yields a usable recap. */
+const SUMMARY_MIN_TOKENS = 1_000
+
+/**
+ * Output-token budget for the summary: Settings > Agent > "Compact down to" percent
+ * of the context window (so the user controls how much detail survives), capped so
+ * the summary never fills more than half the window.
+ */
+function summaryBudget(window: number): number {
+  const pct = settingsStore.get().agent.autoCompact.targetPercent ?? 15
+  const target = Math.round((window * pct) / 100)
+  return Math.max(SUMMARY_MIN_TOKENS, Math.min(target, SUMMARY_MAX_TOKENS, Math.floor(window / 2)))
+}
 /**
  * Minimum chat length (pre-run) at which auto-compaction is even considered.
  * Below four messages the chat is: new user, empty assistant (just pushed by
@@ -121,7 +134,7 @@ export async function compactIfNeeded(
 
   let summary = ''
   try {
-    summary = await generateSummary(olderChat, target, definition, pctx, signal)
+    summary = await generateSummary(olderChat, target, definition, pctx, signal, summaryBudget(sized.window))
   } catch (err) {
     // Best-effort: a failed summarization must never block the real run.
     console.warn('[compact] auto-compaction summary failed', err)
@@ -180,6 +193,7 @@ export async function compactChatNow(chatId: ID): Promise<{ chat: Chat; result: 
 
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), MANUAL_TIMEOUT_MS)
+  const preWindow = (await sizeChat(chatId))?.window ?? FALLBACK_WINDOW
   let summary = ''
   try {
     summary = await generateSummary(
@@ -187,7 +201,8 @@ export async function compactChatNow(chatId: ID): Promise<{ chat: Chat; result: 
       { providerId, model, vision: lookupVision(resolved, model) },
       resolved.definition,
       resolved.ctx,
-      controller.signal
+      controller.signal,
+      summaryBudget(preWindow)
     )
   } finally {
     clearTimeout(timer)
@@ -249,7 +264,7 @@ export async function compactOnOverflow(
       : older
   }
   const sized = await sizeChat(chatId)
-  const summary = await generateSummary(source, target, definition, pctx, signal)
+  const summary = await generateSummary(source, target, definition, pctx, signal, summaryBudget(sized?.window ?? FALLBACK_WINDOW))
   if (!summary || signal.aborted) return null
 
   const live = chatStore.get(chatId)
@@ -281,14 +296,15 @@ async function generateSummary(
   target: CompactTarget,
   definition: ProviderDefinition,
   pctx: ProviderContext,
-  signal: AbortSignal
+  signal: AbortSignal,
+  maxTokens: number
 ): Promise<string> {
   // The history being summarized can itself be too long for the window (that is
   // why the overflow path runs): drop the oldest half until it fits.
   let messages = chat.messages
   for (;;) {
     try {
-      return await summarizeOnce({ ...chat, messages }, target, definition, pctx, signal)
+      return await summarizeOnce({ ...chat, messages }, target, definition, pctx, signal, maxTokens)
     } catch (err) {
       if (signal.aborted || toProviderError(err).kind !== 'context_length' || messages.length < 2) throw err
       messages = messages.slice(Math.ceil(messages.length / 2))
@@ -305,7 +321,8 @@ async function summarizeOnce(
   target: CompactTarget,
   definition: ProviderDefinition,
   pctx: ProviderContext,
-  signal: AbortSignal
+  signal: AbortSignal,
+  maxTokens: number
 ): Promise<string> {
   const providerMessages = await toProviderMessages(chat, {
     providerId: target.providerId,
@@ -324,7 +341,7 @@ async function summarizeOnce(
     system: SYSTEM,
     messages: providerMessages,
     tools: [],
-    maxTokens: SUMMARY_MAX_TOKENS,
+    maxTokens,
     effort: 'none',
     signal
   }

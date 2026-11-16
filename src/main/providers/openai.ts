@@ -2,6 +2,10 @@
 // the transcript and replay output items verbatim, including encrypted
 // reasoning. Also serves Azure OpenAI v1 (api-key header) and xAI.
 
+import { promises as fs } from 'node:fs'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+import { randomUUID } from 'node:crypto'
 import type { Effort, ModelInfo } from '@shared/types'
 import {
   baseUrl,
@@ -258,13 +262,178 @@ async function* mapStream(sse: AsyncIterable<SSEMessage>): AsyncGenerator<Stream
   yield { type: 'done', stopReason: stop }
 }
 
-export function openaiHeaders(ctx: ProviderContext): Record<string, string> {
+// Codex (ChatGPT subscription) OAuth credential reader + refresher. Mirrors the
+// Claude Code path in anthropic.ts: read the local Codex CLI token, refresh it,
+// and send it as a Bearer. Subscription tokens only work against the ChatGPT
+// backend, never api.openai.com, so the toggle also overrides the base URL.
+const CODEX_CRED_PATH = join(homedir(), '.codex', 'auth.json')
+const CODEX_CLIENT_ID = 'app_EMoamEEZ73f0CkXaXp7hrann'
+const CODEX_TOKEN_URL = 'https://auth.openai.com/oauth/token'
+export const CODEX_BASE = 'https://chatgpt.com/backend-api/codex'
+const CODEX_REFRESH_SKEW_MS = 60_000
+
+interface CodexCreds {
+  token: string
+  accountId?: string
+}
+interface CodexStored {
+  raw: Record<string, unknown>
+  tokens: Record<string, unknown>
+  accessToken: string
+  refreshToken?: string
+  accountId?: string
+}
+
+let codexCache: { token: string; accountId?: string; readAt: number; expiresAt?: number } | undefined
+let codexRefreshInFlight: Promise<CodexCreds> | null = null
+
+/** access_token is a JWT; expiry comes from its `exp` claim (Codex stores no expiresAt). */
+function jwtExpiryMs(jwt: string): number | undefined {
+  try {
+    const payload = jwt.split('.')[1]
+    if (!payload) return undefined
+    const json = Buffer.from(payload.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8')
+    const exp = (JSON.parse(json) as { exp?: number }).exp
+    return typeof exp === 'number' ? exp * 1000 : undefined
+  } catch {
+    return undefined
+  }
+}
+
+async function loadCodexAuth(): Promise<CodexStored | undefined> {
+  let raw: Record<string, unknown>
+  try {
+    raw = JSON.parse(await fs.readFile(CODEX_CRED_PATH, 'utf8')) as Record<string, unknown>
+  } catch {
+    return undefined
+  }
+  // auth.json ships as { tokens: { access_token, refresh_token, account_id, id_token }, ... }
+  const tokens = (raw.tokens && typeof raw.tokens === 'object' ? raw.tokens : raw) as Record<string, unknown>
+  const accessToken = typeof tokens.access_token === 'string' ? tokens.access_token : undefined
+  if (!accessToken) return undefined
+  return {
+    raw,
+    tokens,
+    accessToken,
+    refreshToken: typeof tokens.refresh_token === 'string' ? tokens.refresh_token : undefined,
+    accountId: typeof tokens.account_id === 'string' ? tokens.account_id : undefined
+  }
+}
+
+async function refreshCodexToken(stored: CodexStored): Promise<CodexCreds> {
+  if (!stored.refreshToken) {
+    throw new ProviderError(
+      'Codex OAuth access token has expired and no refresh token is stored. Run `codex login` to re-authenticate.',
+      'auth'
+    )
+  }
+  let res: Response
+  try {
+    res = await fetch(CODEX_TOKEN_URL, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', accept: 'application/json' },
+      body: JSON.stringify({
+        client_id: CODEX_CLIENT_ID,
+        grant_type: 'refresh_token',
+        refresh_token: stored.refreshToken,
+        scope: 'openid profile email'
+      })
+    })
+  } catch (e) {
+    throw new ProviderError(
+      `Failed to reach OpenAI OAuth token endpoint: ${(e as Error)?.message ?? String(e)}`,
+      'network'
+    )
+  }
+  if (!res.ok) {
+    const body = await res.text().catch(() => '')
+    throw new ProviderError(
+      `Codex OAuth refresh failed (${res.status}). Run \`codex login\` to re-authenticate.${body ? ` Server: ${body.slice(0, 200)}` : ''}`,
+      'auth',
+      res.status
+    )
+  }
+  const data = (await res.json().catch(() => ({}))) as {
+    access_token?: string
+    refresh_token?: string
+    id_token?: string
+  }
+  if (!data.access_token) throw new ProviderError('Codex OAuth refresh returned no access_token.', 'auth')
+  const nextTokens = {
+    ...stored.tokens,
+    access_token: data.access_token,
+    ...(data.refresh_token ? { refresh_token: data.refresh_token } : {}),
+    ...(data.id_token ? { id_token: data.id_token } : {})
+  }
+  const out = { ...stored.raw, tokens: nextTokens, last_refresh: new Date().toISOString() }
+  // Write back so the next Codex CLI run reuses the rotated token; best-effort (file may be read-only).
+  await fs
+    .writeFile(CODEX_CRED_PATH, JSON.stringify(out, null, 2), { encoding: 'utf8', mode: 0o600 })
+    .catch(() => {})
+  const creds: CodexCreds = { token: data.access_token, accountId: stored.accountId }
+  codexCache = { ...creds, readAt: Date.now(), expiresAt: jwtExpiryMs(data.access_token) }
+  return creds
+}
+
+async function readCodexCreds(forceRefresh = false): Promise<CodexCreds | undefined> {
+  const now = Date.now()
+  if (
+    !forceRefresh &&
+    codexCache &&
+    now - codexCache.readAt < 30_000 &&
+    (!codexCache.expiresAt || codexCache.expiresAt - now > CODEX_REFRESH_SKEW_MS)
+  ) {
+    return { token: codexCache.token, accountId: codexCache.accountId }
+  }
+  const stored = await loadCodexAuth()
+  if (!stored) return undefined
+  const expiresAt = jwtExpiryMs(stored.accessToken)
+  const needsRefresh = forceRefresh || (expiresAt !== undefined && expiresAt - now <= CODEX_REFRESH_SKEW_MS)
+  if (needsRefresh && stored.refreshToken) {
+    // Coalesce concurrent refreshes to a single POST.
+    if (!codexRefreshInFlight) {
+      codexRefreshInFlight = refreshCodexToken(stored).finally(() => {
+        codexRefreshInFlight = null
+      })
+    }
+    return codexRefreshInFlight
+  }
+  if (needsRefresh && !stored.refreshToken) {
+    throw new ProviderError(
+      'Codex OAuth access token has expired and no refresh token is stored. Run `codex login` to re-authenticate.',
+      'auth'
+    )
+  }
+  codexCache = { token: stored.accessToken, accountId: stored.accountId, readAt: now, expiresAt }
+  return { token: stored.accessToken, accountId: stored.accountId }
+}
+
+export function openaiHeaders(ctx: ProviderContext, codex?: CodexCreds): Record<string, string> {
   const h = configHeaders(ctx)
+  if (codex) {
+    h.authorization = `Bearer ${codex.token}`
+    if (codex.accountId) h['chatgpt-account-id'] = codex.accountId
+    h['OpenAI-Beta'] = 'responses=experimental'
+    h.originator = 'codex_cli_rs'
+    h.session_id = randomUUID()
+    return h
+  }
   if (ctx.apiKey) {
     if (extraString(ctx, 'authHeader', 'bearer') === 'api-key') h['api-key'] = ctx.apiKey
     else h.authorization = `Bearer ${ctx.apiKey}`
   }
   return h
+}
+
+async function codexCredsOrThrow(force: boolean): Promise<CodexCreds> {
+  const creds = await readCodexCreds(force)
+  if (!creds) {
+    throw new ProviderError(
+      'Could not read Codex credentials from ~/.codex/auth.json. Is the Codex CLI installed and logged in with ChatGPT?',
+      'auth'
+    )
+  }
+  return creds
 }
 
 const NOT_CHAT = /embed|tts|whisper|dall-e|transcribe|audio|realtime|image|moderation|search|davinci|babbage|sora|computer-use/i
@@ -307,28 +476,46 @@ export const openai: ProviderDefinition = {
       type: 'toggle',
       default: true,
       help: 'Turn off if the API says your organization must be verified to see summaries.'
+    },
+    {
+      key: 'codexAuth',
+      label: 'Use Codex credentials',
+      type: 'toggle',
+      default: false,
+      help: 'Read the OAuth token from your local Codex CLI install (~/.codex/auth.json), refreshing automatically, and route requests through the ChatGPT backend with Codex\'s identity headers. No API key needed. Pick a model your ChatGPT plan allows (e.g. gpt-5-codex).'
     }
   ],
 
   async *stream(ctx, req) {
-    const base = baseUrl(ctx, DEFAULT_BASE)
+    const useCodex = extraBool(ctx, 'codexAuth', false)
+    const base = useCodex ? CODEX_BASE : baseUrl(ctx, DEFAULT_BASE)
     const info = findModel(ctx, req.model)
     // Responses sends nothing while a model reasons (no keep-alives), and at high
     // effort that silence can outlast the default idle limit; a timeout then
     // re-runs and re-bills the whole step.
     const reasons = wantsEncryptedReasoning(info, reasoningFor(req.model, info, req.effort))
-    yield* mapStream(
+    const openOnce = async (force: boolean): Promise<AsyncIterable<SSEMessage>> =>
       streamSSE(ctx, {
         url: `${base}/responses`,
-        headers: openaiHeaders(ctx),
+        headers: openaiHeaders(ctx, useCodex ? await codexCredsOrThrow(force) : undefined),
         body: buildBody(ctx, req),
         signal: req.signal,
         ...(reasons ? { idleMs: REASONING_IDLE_MS } : {})
       })
-    )
+    let sse: AsyncIterable<SSEMessage>
+    try {
+      sse = await openOnce(false)
+    } catch (e) {
+      // Stale cached token or clock skew: force a refresh and retry once.
+      if (useCodex && e instanceof ProviderError && e.kind === 'auth') sse = await openOnce(true)
+      else throw e
+    }
+    yield* mapStream(sse)
   },
 
   async listModels(ctx, signal) {
+    // The ChatGPT backend exposes no /models list; fall back to the configured defaults.
+    if (extraBool(ctx, 'codexAuth', false)) return OPENAI_MODELS.map((m) => ({ ...m }))
     const base = baseUrl(ctx, DEFAULT_BASE)
     const res = await requestJSON<Wire>(ctx, { url: `${base}/models`, headers: openaiHeaders(ctx), signal })
     const data: Wire[] = Array.isArray(res?.data) ? res.data : []

@@ -111,7 +111,7 @@ export interface ScratchpadService {
 
 export interface AgentRunner {
   /** skills: names the user invoked with /name; their instructions are sent with the message. */
-  send(chatId: ID, input: { text: string; attachmentIds: ID[]; skills?: string[] }): Promise<void>
+  send(chatId: ID, input: { text: string; attachmentIds: ID[]; skills?: string[]; lane?: 'start' | 'partner' }): Promise<void>
   regenerate(chatId: ID): Promise<void>
   stop(chatId: ID): void
   respondApproval(chatId: ID, toolCallId: string, decision: ApprovalDecision, feedback?: string): void

@@ -2,11 +2,14 @@
 // shell components (Backdrop, EdgeGlow) react to the store, so changes show behind the dialog at once.
 
 import { useId, useRef, type KeyboardEvent } from 'react'
-import { Check, Monitor, Moon, Sun } from 'lucide-react'
+import { Check, Monitor, Moon, Plus, Sun, X } from 'lucide-react'
 import type { AppearanceSettings, DeepPartial, GlowBorderSettings, PaletteId } from '@shared/types'
 import { useResolvedAppearance } from '../../lib/theme'
 import { useApp } from '../../store/app'
-import { Field, Segmented, Switch, cx } from '../ui'
+import { Button, Field, IconButton, Segmented, Switch, cx } from '../ui'
+
+const MAX_BG_COLORS = 8
+const DEFAULT_BG_COLOR = '#8b5cf6'
 import { Note, Section, SettingsPage, SliderControl } from './controls'
 
 const PALETTES: { id: PaletteId; label: string; hues: string }[] = [
@@ -95,6 +98,16 @@ export function AppearancePane() {
         <Field label="Palette" layout="stack" description={glassy ? 'Used in Colorful mode. Glass replaces it with neutral tones.' : undefined}>
           <PalettePicker value={a.palette} onChange={(palette) => set({ palette })} />
         </Field>
+
+        {!glassy && (
+          <Field
+            label="Background colors"
+            layout="stack"
+            description="Custom colors for the animated background. Empty uses the palette above."
+          >
+            <BackgroundColors colors={a.backgroundColors ?? []} onChange={(backgroundColors) => set({ backgroundColors })} />
+          </Field>
+        )}
 
         <Field label="Theme">
           <Segmented
@@ -246,6 +259,43 @@ export function AppearancePane() {
         </Field>
       </Section>
     </SettingsPage>
+  )
+}
+
+/** Row of custom aurora colors: a native color picker per swatch, add (cap 8), remove, and reset to palette. */
+function BackgroundColors({ colors, onChange }: { colors: string[]; onChange: (next: string[]) => void }) {
+  return (
+    <div className="set-bgcolors">
+      <div className="set-bgcolors__row">
+        {colors.map((c, i) => (
+          <span key={i} className="set-bgcolor">
+            <input
+              type="color"
+              className="set-bgcolor__input"
+              aria-label={`Background color ${i + 1}`}
+              value={c}
+              onChange={(e) => onChange(colors.map((v, j) => (j === i ? e.target.value : v)))}
+            />
+            <IconButton
+              icon={X}
+              size="sm"
+              label={`Remove color ${i + 1}`}
+              onClick={() => onChange(colors.filter((_, j) => j !== i))}
+            />
+          </span>
+        ))}
+        {colors.length < MAX_BG_COLORS && (
+          <Button size="sm" icon={Plus} onClick={() => onChange([...colors, DEFAULT_BG_COLOR])}>
+            Add color
+          </Button>
+        )}
+      </div>
+      {colors.length > 0 && (
+        <Button variant="ghost" size="sm" className="set-bgcolors__reset" onClick={() => onChange([])}>
+          Reset to palette
+        </Button>
+      )}
+    </div>
   )
 }
 

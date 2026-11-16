@@ -14,11 +14,14 @@ import type {
 } from '@shared/types'
 import {
   MAX_AUTO_COMPACT_PERCENT,
+  MAX_AUTO_COMPACT_TARGET,
   MAX_AUTO_CONTINUE_CHARS,
+  MAX_DECLINE_CONTINUES_LIMIT,
   MAX_SSH_FIELD,
   MAX_STEPS_LIMIT,
   MAX_ULTRACODE_AGENTS,
-  MIN_AUTO_COMPACT_PERCENT
+  MIN_AUTO_COMPACT_PERCENT,
+  MIN_AUTO_COMPACT_TARGET
 } from '@shared/types'
 import type { SettingsStore } from './contracts'
 import { paths } from './paths'
@@ -36,7 +39,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
     glassMaterial: 'acrylic',
     glassScrim: 0.45,
     performanceMode: 'auto',
-    uiScale: 1
+    uiScale: 1,
+    backgroundColors: []
   },
   agent: {
     defaultPermissionMode: 'ask',
@@ -61,13 +65,16 @@ export const DEFAULT_SETTINGS: AppSettings = {
     autoContinue: {
       enabled: false,
       prompt: 'Continue.',
-      onDecline: false
+      onDecline: false,
+      maxContinues: 3
     },
     autoCompact: {
       enabled: true,
       thresholdPercent: 80,
+      targetPercent: 15,
       onOverflow: true
     },
+    collaboration: false,
     notifications: true
   },
   defaultFolders: [],
@@ -177,9 +184,17 @@ function mergeAppearance(prev: AppearanceSettings, raw: unknown): AppearanceSett
     glassMaterial: field(p, 'glassMaterial', prev.glassMaterial, oneOf('acrylic', 'mica')),
     glassScrim: field(p, 'glassScrim', prev.glassScrim, num(0, 0.9)),
     performanceMode: field(p, 'performanceMode', prev.performanceMode, oneOf('auto', 'on', 'off')),
-    uiScale: field(p, 'uiScale', prev.uiScale, num(0.85, 1.25))
+    uiScale: field(p, 'uiScale', prev.uiScale, num(0.85, 1.25)),
+    backgroundColors: field(p, 'backgroundColors', prev.backgroundColors ?? [], colorList)
   }
 }
+
+const MAX_BACKGROUND_COLORS = 8
+/** CSS color strings (hex, rgb(a), hsl(a), or a plain name): permissive on form, strict on length/count. */
+const colorList: Check<string[]> = (v) =>
+  Array.isArray(v) && v.every((x) => typeof x === 'string' && x.length > 0 && x.length <= 64)
+    ? (v as string[]).slice(0, MAX_BACKGROUND_COLORS)
+    : undefined
 
 const MAX_ULTRACODE_LIST = 1000
 
@@ -215,7 +230,8 @@ function mergeAutoContinue(prev: AutoContinueSettings, raw: unknown): AutoContin
   return {
     enabled: field(p, 'enabled', prev.enabled, bool),
     prompt: field(p, 'prompt', prev.prompt, text(MAX_AUTO_CONTINUE_CHARS)),
-    onDecline: field(p, 'onDecline', prev.onDecline, bool)
+    onDecline: field(p, 'onDecline', prev.onDecline, bool),
+    maxContinues: field(p, 'maxContinues', prev.maxContinues ?? 3, num(1, MAX_DECLINE_CONTINUES_LIMIT, true))
   }
 }
 
@@ -229,6 +245,12 @@ function mergeAutoCompact(prev: AutoCompactSettings, raw: unknown): AutoCompactS
       'thresholdPercent',
       prev.thresholdPercent,
       num(MIN_AUTO_COMPACT_PERCENT, MAX_AUTO_COMPACT_PERCENT, true)
+    ),
+    targetPercent: field(
+      p,
+      'targetPercent',
+      prev.targetPercent ?? 15,
+      num(MIN_AUTO_COMPACT_TARGET, MAX_AUTO_COMPACT_TARGET, true)
     ),
     onOverflow: field(p, 'onOverflow', prev.onOverflow, bool)
   }
@@ -256,6 +278,7 @@ function mergeAgent(prev: AgentSettings, raw: unknown): AgentSettings {
     ultracode: mergeUltracode(prev.ultracode, p.ultracode),
     autoContinue: mergeAutoContinue(prev.autoContinue, p.autoContinue),
     autoCompact: mergeAutoCompact(prev.autoCompact, p.autoCompact),
+    collaboration: field(p, 'collaboration', prev.collaboration ?? false, bool),
     notifications: field(p, 'notifications', prev.notifications, bool)
   }
   const temperature = optional(p, 'temperature', prev.temperature, num(0, 2))

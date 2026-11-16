@@ -140,8 +140,14 @@ export function EdgeGlow({ settings, appearance }: EdgeGlowProps) {
           <rect
             {...geom}
             className="edge-glow__track"
-            strokeWidth={Math.max(1, thickness * 0.75)}
-            style={{ stroke, opacity: (reduced ? 0.45 : 0.08) * intensity }}
+            strokeWidth={Math.max(1, thickness)}
+            // a soft blur matched to the comet halo so the always-on border shares its falloff and the
+            // comets add onto a continuous base rather than crossing a faint hairline; crisp when still
+            style={{
+              stroke,
+              opacity: (reduced ? 0.45 : 0.14) * intensity,
+              filter: reduced ? undefined : `blur(${(thickness * 0.8).toFixed(1)}px)`
+            }}
           />
           {!reduced && (
             <>

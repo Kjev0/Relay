@@ -110,6 +110,9 @@ function chatPatch(v: unknown): ChatPatch {
   }
   if (o.providerId !== undefined) patch.providerId = id(o.providerId)
   if (o.modelId !== undefined) patch.modelId = str(o.modelId, 'Model id', 256)
+  // '' clears the partner; otherwise it must be a real id
+  if (o.partnerProviderId !== undefined) patch.partnerProviderId = o.partnerProviderId === '' ? '' : id(o.partnerProviderId)
+  if (o.partnerModelId !== undefined) patch.partnerModelId = str(o.partnerModelId, 'Partner model id', 256)
   if (o.permissionMode !== undefined) {
     if (!PERMISSION_MODES.includes(o.permissionMode as PermissionMode)) throw new Error('Unknown permission mode.')
     patch.permissionMode = o.permissionMode as PermissionMode
@@ -387,7 +390,8 @@ export function registerIpc(): void {
     return agentRunner.send(id(chatId), {
       text: str(o.text, 'Message', 2_000_000),
       attachmentIds: o.attachmentIds === undefined ? [] : list(o.attachmentIds, 'Attachments', 100, id),
-      skills: o.skills === undefined ? [] : list(o.skills, 'Skills', 20, (x) => str(x, 'Skill name', 64))
+      skills: o.skills === undefined ? [] : list(o.skills, 'Skills', 20, (x) => str(x, 'Skill name', 64)),
+      ...(o.lane === 'start' || o.lane === 'partner' ? { lane: o.lane } : {})
     })
   })
   handle(IPC.agentRegenerate, (chatId) => agentRunner.regenerate(id(chatId)))

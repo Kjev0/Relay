@@ -143,8 +143,9 @@ export interface PrismAPI {
     /**
      * Append a user message and start the agent loop. Resolves when the run has started.
      * skills: names the user invoked with /name for this message; their instructions go with it.
+     * lane: set by `/partner <model>` to direct this message at one collaboration lane; absent = both.
      */
-    send(chatId: ID, input: { text: string; attachmentIds: ID[]; skills?: string[] }): Promise<void>
+    send(chatId: ID, input: { text: string; attachmentIds: ID[]; skills?: string[]; lane?: 'start' | 'partner' }): Promise<void>
     /** Re-run the last user turn (after truncate or error). */
     regenerate(chatId: ID): Promise<void>
     stop(chatId: ID): Promise<void>

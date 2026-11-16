@@ -345,13 +345,16 @@ export function defaultSettings(): AppSettings {
       autoContinue: {
         enabled: false,
         prompt: 'Continue.',
-        onDecline: false
+        onDecline: false,
+        maxContinues: 3
       },
       autoCompact: {
         enabled: true,
         thresholdPercent: 80,
+        targetPercent: 15,
         onOverflow: true
       },
+      collaboration: false,
       notifications: true
     },
     defaultFolders: [],

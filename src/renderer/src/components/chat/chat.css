@@ -44,6 +44,175 @@
   margin-inline: auto;
 }
 
+/* The collaboration loop's synthetic handoff: a quiet centered marker, not a bubble. */
+.chat__relay {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-block: var(--sp-1);
+  font: var(--fw-meta) var(--fs-meta) / var(--lh-meta) var(--font-ui);
+  color: var(--text-3);
+  text-align: center;
+}
+.chat__relay::before,
+.chat__relay::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line-1);
+}
+
+/* Two-model collaboration split view: each lane gets its own scrollable pane, a draggable divider
+   between them. The panes slide apart from the centre as the split appears. */
+.collab {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+
+.collab__pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+/* the start pane's width is driven inline (the split ratio); the partner pane takes the rest, with a
+   faint tint to set it apart from the start side */
+.collab__pane--partner {
+  flex: 1;
+  /* same background as the start pane; the header label + accent dot tell the sides apart */
+}
+
+.collab__label {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1_5);
+  flex: none;
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--line-1);
+  font: var(--fw-medium) var(--fs-meta) / var(--lh-meta) var(--font-ui);
+  color: var(--text-2);
+}
+.collab__model {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.collab__dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--text-3);
+}
+.collab__dot--partner {
+  background: var(--accent);
+}
+
+.collab__scroll {
+  --chat-fade-start: calc(100% - var(--composer-clearance) - 20px);
+  --chat-fade-end: calc(100% - var(--composer-clearance) + 52px);
+  flex: 1;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+  padding: 20px 14px calc(var(--composer-clearance) + 36px);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 14px, #000 var(--chat-fade-start), transparent var(--chat-fade-end));
+  mask-image: linear-gradient(to bottom, transparent 0, #000 14px, #000 var(--chat-fade-start), transparent var(--chat-fade-end));
+}
+.collab__column {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  width: 100%;
+}
+.collab__waiting {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  color: var(--text-3);
+  font: var(--fs-meta) / var(--lh-meta) var(--font-ui);
+}
+.collab__spinner {
+  flex: none;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 1.5px solid var(--line-2);
+  border-top-color: var(--accent);
+  animation: collab-spin 0.7s linear infinite;
+}
+@keyframes collab-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+:root[data-motion='reduced'] .collab__spinner {
+  animation: none;
+}
+
+/* Draggable separator */
+.collab__divider {
+  flex: none;
+  position: relative;
+  width: 10px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.collab__grip {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 1px;
+  background: var(--line-2);
+  transition: width var(--dur-1) var(--ease-out), background-color var(--dur-1) var(--ease-out);
+}
+.collab__divider:hover .collab__grip,
+.collab__divider:focus-visible .collab__grip {
+  width: 3px;
+  background: var(--accent);
+}
+.collab__divider:focus-visible {
+  outline: none;
+}
+
+/* Split entrance: panes slide out from the centre, the divider grows in. */
+.collab__pane--start {
+  animation: collab-in-left 260ms var(--ease-out) both;
+}
+.collab__pane--partner {
+  animation: collab-in-right 260ms var(--ease-out) both;
+}
+.collab__divider {
+  animation: collab-divider-in 260ms var(--ease-out) both;
+}
+@keyframes collab-in-left {
+  from {
+    opacity: 0;
+    transform: translateX(6%);
+  }
+}
+@keyframes collab-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(-6%);
+  }
+}
+@keyframes collab-divider-in {
+  from {
+    opacity: 0;
+    transform: scaleY(0.2);
+  }
+}
+:root[data-motion='reduced'] .collab__pane--start,
+:root[data-motion='reduced'] .collab__pane--partner,
+:root[data-motion='reduced'] .collab__divider {
+  animation: none;
+}
+
 .chat__jump {
   position: absolute;
   left: 50%;

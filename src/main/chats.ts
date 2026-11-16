@@ -179,6 +179,8 @@ function migrate(raw: unknown, id: ID): Chat | null {
     pinned: raw.pinned === true,
     providerId: optStr(raw.providerId),
     modelId: optStr(raw.modelId),
+    partnerProviderId: optStr(raw.partnerProviderId),
+    partnerModelId: optStr(raw.partnerModelId),
     permissionMode: isMode(raw.permissionMode) ? raw.permissionMode : defaultMode(),
     folders: strings(raw.folders),
     attachments: (Array.isArray(raw.attachments) ? raw.attachments : []).filter(isObj).map(repairAttachment).filter(present),
@@ -428,6 +430,8 @@ function validatePatch(patch: unknown): Partial<Chat> {
   }
   if (p.providerId !== undefined) out.providerId = optionalText(p.providerId, 'provider id', 256)
   if (p.modelId !== undefined) out.modelId = optionalText(p.modelId, 'model id', 256)
+  if (p.partnerProviderId !== undefined) out.partnerProviderId = optionalText(p.partnerProviderId, 'partner provider id', 256)
+  if (p.partnerModelId !== undefined) out.partnerModelId = optionalText(p.partnerModelId, 'partner model id', 256)
   if (p.permissionMode !== undefined) {
     if (!isMode(p.permissionMode)) throw new Error(`Unknown permission mode: ${String(p.permissionMode)}`)
     out.permissionMode = p.permissionMode
@@ -526,11 +530,20 @@ export const chatStore: ChatStore = {
 
   forgetProvider(providerId) {
     for (const chat of chats.values()) {
-      if (chat.providerId !== providerId || removed.has(chat.id)) continue
-      // the model id belongs to that provider, so it goes too; the next send picks the default model
-      delete chat.providerId
-      delete chat.modelId
-      touch(chat, false)
+      if (removed.has(chat.id)) continue
+      let changed = false
+      if (chat.providerId === providerId) {
+        // the model id belongs to that provider, so it goes too; the next send picks the default model
+        delete chat.providerId
+        delete chat.modelId
+        changed = true
+      }
+      if (chat.partnerProviderId === providerId) {
+        delete chat.partnerProviderId
+        delete chat.partnerModelId
+        changed = true
+      }
+      if (changed) touch(chat, false)
     }
   },
 

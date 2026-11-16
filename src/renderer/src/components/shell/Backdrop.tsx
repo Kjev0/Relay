@@ -1,5 +1,6 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type CSSProperties } from 'react'
 import { useDocumentHidden, type ResolvedAppearance } from '../../lib/theme'
+import { useApp } from '../../store/app'
 import { ambientNow, onAmbientTick } from './ambient'
 
 // Each blob drifts on its own slow Lissajous path: periods of 70 to 140 s, amplitude at most 6vmax.
@@ -44,6 +45,15 @@ function Aurora({ appearance }: { appearance: ResolvedAppearance }) {
   const host = useRef<HTMLDivElement>(null)
   const hidden = useDocumentHidden()
   const running = appearance.animatedBackground && appearance.motion === 'full' && appearance.focused && !hidden
+  // Custom colors override the palette's --aurora-* tokens for the five blobs; alpha kept near the token
+  // range so the backdrop stays soft. Empty -> undefined, so the palette defaults apply as before.
+  const custom = useApp((s) => s.settings?.appearance.backgroundColors)
+  const vars =
+    custom && custom.length > 0
+      ? (Object.fromEntries(
+          [1, 2, 3, 4, 5].map((n) => [`--aurora-${n}`, `color-mix(in oklab, ${custom[(n - 1) % custom.length]} 50%, transparent)`])
+        ) as CSSProperties)
+      : undefined
 
   useEffect(() => {
     const blobs = Array.from(host.current?.querySelectorAll<HTMLElement>('.aurora__blob') ?? [])
@@ -55,7 +65,7 @@ function Aurora({ appearance }: { appearance: ResolvedAppearance }) {
   }, [running])
 
   return (
-    <div ref={host} className="backdrop aurora" aria-hidden="true">
+    <div ref={host} className="backdrop aurora" aria-hidden="true" style={vars}>
       {[1, 2, 3, 4, 5].map((i) => (
         <span key={i} className={`aurora__blob aurora__blob--${i}`} />
       ))}

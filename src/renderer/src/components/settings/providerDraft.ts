@@ -109,6 +109,7 @@ export function keyRequired(
   extra?: Extra
 ): boolean {
   if (extra?.claudeCodeAuth === true) return false
+  if (extra?.codexAuth === true) return false
   if (extra?.antigravityAuth === true) return false
   const preset = presetId ? presets.find((p) => p.id === presetId) : undefined
   return preset?.needsKey ?? definitions.find((d) => d.kind === kind)?.needsKey ?? false

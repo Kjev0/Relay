@@ -235,6 +235,18 @@ export interface UserMessage {
    * sees `text` verbatim as the summary.
    */
   compacted?: boolean
+  /**
+   * Synthesized by the two-model collaboration loop, not typed by the user: the
+   * handoff between the start model and the partner. Carries the prompt the next
+   * model sees; the transcript renders it as a slim divider, not a user bubble.
+   */
+  relay?: boolean
+  /**
+   * Set when the user directed this message to one collaboration lane with
+   * `/partner <model>`, or when the collaboration routes a relay to one lane.
+   * Absent means both models see it.
+   */
+  lane?: CollabLane
 }
 
 /**
@@ -258,12 +270,17 @@ export interface ReplayMeta {
   promptKey?: string
 }
 
+/** Which side of a two-model collaboration a message belongs to (split-view pane). */
+export type CollabLane = 'start' | 'partner'
+
 export interface AssistantMessage {
   id: ID
   role: 'assistant'
   createdAt: number
   providerId?: ID
   model?: string
+  /** Set during a two-model collaboration: which lane (pane) produced this turn. */
+  lane?: CollabLane
   blocks: Block[]
   /** One entry per model step that produced replay data. Never shown in the UI. */
   replay?: ReplayMeta[]
@@ -296,6 +313,15 @@ export interface Chat {
   pinned: boolean
   providerId?: ID
   modelId?: string
+  /**
+   * Optional second model the chat collaborates with. When both partner fields
+   * are set, a turn runs as a two-model collaboration: the "start model"
+   * (providerId/modelId) plans and instructs, the partner carries it out, then
+   * they take turns reviewing progress. Each keeps its own per-model system
+   * prompt and provider identity.
+   */
+  partnerProviderId?: ID
+  partnerModelId?: string
   permissionMode: PermissionMode
   /** Absolute folder paths the AI may work in. First folder = default cwd. */
   folders: string[]
@@ -343,6 +369,8 @@ export interface ChatPatch {
   pinned?: boolean
   providerId?: ID
   modelId?: string
+  partnerProviderId?: ID
+  partnerModelId?: string
   permissionMode?: PermissionMode
 }
 
@@ -393,6 +421,12 @@ export interface AppearanceSettings {
   performanceMode: 'auto' | 'on' | 'off'
   /** UI zoom, 0.85-1.25. */
   uiScale: number
+  /**
+   * Custom background colors for the colorful mode's animated background. When
+   * non-empty, these CSS colors replace the palette's defaults (the gradient/blobs
+   * cycle through them). Empty = use the selected palette.
+   */
+  backgroundColors?: string[]
 }
 
 export interface AgentSettings {
@@ -422,6 +456,8 @@ export interface AgentSettings {
   autoContinue: AutoContinueSettings
   /** Auto-compact: summarize older messages when the estimated prompt crosses a fraction of the model's context window. */
   autoCompact: AutoCompactSettings
+  /** Two-model collaboration (a chat's partner model). Off by default; when off the partner picker is hidden and chats never collaborate. */
+  collaboration: boolean
   /** Desktop notification when a reply finishes, fails, is declined or needs approval while the window is in the background. */
   notifications: boolean
 }
@@ -444,6 +480,12 @@ export interface AutoCompactSettings {
    */
   thresholdPercent: number
   /**
+   * How small to compact down to: the summary is budgeted at roughly this
+   * percent of the context window (5..50), so the model keeps more or less
+   * detail. Higher keeps more; lower is more aggressive.
+   */
+  targetPercent: number
+  /**
    * When the provider answers that the context window is full, summarize the
    * conversation (including the reply in progress) and retry instead of failing.
    * Independent of `enabled`.
@@ -454,6 +496,10 @@ export interface AutoCompactSettings {
 /** Bounds for the auto-compact trigger slider. */
 export const MIN_AUTO_COMPACT_PERCENT = 50
 export const MAX_AUTO_COMPACT_PERCENT = 95
+
+/** Bounds for the "compact down to" target slider. */
+export const MIN_AUTO_COMPACT_TARGET = 5
+export const MAX_AUTO_COMPACT_TARGET = 50
 
 /**
  * Ultracode (also called a "workflow") is the host AI's multi-agent dispatcher.
@@ -509,7 +555,12 @@ export interface AutoContinueSettings {
    * to a chat's first message. The composer's auto-continue button toggles it.
    */
   onDecline: boolean
+  /** How many times in a row the auto-continue-on-decline may fire before giving up (1..MAX_DECLINE_CONTINUES_LIMIT). */
+  maxContinues: number
 }
+
+/** Upper bound for the decline-continue limit setting. */
+export const MAX_DECLINE_CONTINUES_LIMIT = 10
 
 /**
  * A workflow: one host-driven multi-step plan the AI (or the user) created.

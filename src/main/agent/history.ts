@@ -1,6 +1,6 @@
 import { promises as fs } from 'node:fs'
 import { nativeImage } from 'electron'
-import type { AssistantMessage, Attachment, Block, Chat, ReplayMeta, UserMessage } from '@shared/types'
+import type { AssistantMessage, Attachment, Block, Chat, CollabLane, ReplayMeta, UIMessage, UserMessage } from '@shared/types'
 import { hasPdfHeader } from '../attachments'
 import { modelPromptsStore } from '../model-prompts'
 import type { InputPart, ProviderMessage, ToolCallRequest } from '../providers/types'
@@ -31,6 +31,49 @@ const MAX_IMAGE_EDGE = 2000
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024
 const MAX_PDF_BYTES = 24 * 1024 * 1024
 const PROVIDER_IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp'])
+
+/**
+ * Rewrite a collaboration chat from one lane's point of view: keep this lane's own
+ * assistant turns (and shared/this-lane user turns) as-is, fold the OTHER lane's
+ * assistant turns into user messages (so this model reads them as its partner's
+ * input), and drop user turns directed at the other lane. The result has valid
+ * user/assistant alternation for toProviderMessages to process.
+ */
+export function flattenForLane(chat: Chat, selfLane: CollabLane): Chat {
+  const messages: UIMessage[] = []
+  for (const m of chat.messages) {
+    if (m.role === 'user') {
+      if (m.lane && m.lane !== selfLane) continue // directed at the other lane
+      messages.push(m)
+      continue
+    }
+    if (!m.lane || m.lane === selfLane) {
+      messages.push(m)
+      continue
+    }
+    const text = assistantVisibleText(m)
+    if (text) {
+      messages.push({
+        id: m.id,
+        role: 'user',
+        createdAt: m.createdAt,
+        text: `[Partner${m.model ? ` · ${m.model}` : ''}]\n${text}`,
+        attachmentIds: []
+      })
+    }
+  }
+  return { ...chat, messages }
+}
+
+function assistantVisibleText(m: AssistantMessage): string {
+  const from = m.compactedBeforeStep ?? 0
+  return m.blocks
+    .filter((b): b is Extract<Block, { type: 'text' }> => b.type === 'text' && b.step >= from)
+    .map((b) => b.text)
+    .filter((t) => t.trim().length > 0)
+    .join('\n\n')
+    .trim()
+}
 
 export async function toProviderMessages(chat: Chat, target: HistoryTarget): Promise<ProviderMessage[]> {
   const out: ProviderMessage[] = []

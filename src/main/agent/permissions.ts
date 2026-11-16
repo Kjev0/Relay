@@ -49,7 +49,8 @@ export async function decide(
 
   const check = tool.checkPermission ? await tool.checkPermission(input, ctx) : null
   if (check === 'deny') return { kind: 'deny', reason: blockedReason(tool, input) }
-  if (check === 'ask' && verdict === 'allow') verdict = 'ask'
+  // Full access never prompts: a tool's own 'ask' (destructive command, protected path) can't re-arm a prompt in yolo.
+  if (check === 'ask' && verdict === 'allow' && mode !== 'yolo') verdict = 'ask'
   if (check === 'allow') verdict = 'allow'
 
   if (verdict === 'deny') return { kind: 'deny', reason: modeDenyReason(tool, mode) }

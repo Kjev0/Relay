@@ -7,6 +7,7 @@
 
 import type { ID, Workflow, WorkflowTask } from '@shared/types'
 import { MAX_WORKFLOW_TASKS } from '@shared/types'
+import { settingsStore } from '../settings'
 import { workflowStore } from '../workflows'
 import { ToolError, type Tool } from './types'
 
@@ -71,6 +72,11 @@ export const workflowWriteTool: Tool<WorkflowInput> = {
     }
   },
   permission: 'scratchpad',
+
+  enabled: () => {
+    const u = settingsStore.get().agent.ultracode
+    return u.enabled && (u.mode === 'workflows' || u.mode === 'both')
+  },
 
   describe: (input) => {
     const a = input.action ?? '?'

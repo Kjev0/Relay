@@ -33,6 +33,7 @@ import { ContextMeter } from './ContextMeter'
 import { EffortPicker } from './EffortPicker'
 import { ElapsedTimer } from './ElapsedTimer'
 import { ModelPicker } from './ModelPicker'
+import { PartnerModelPicker } from './PartnerModelPicker'
 import { ModePicker } from './ModePicker'
 import { QueuedChips } from './QueuedChips'
 import { SkillMenu, invokedSkills, slashMatch, useSkills } from './SkillMenu'
@@ -62,6 +63,7 @@ export function Composer() {
   const draft = useDraft()
   const activeChatId = useApp((s) => s.activeChatId)
   const busy = useApp((s) => (s.activeChatId ? !!s.busy[s.activeChatId] : false))
+  const collaboration = useApp((s) => !!s.settings?.agent.collaboration)
   const queuedItems = useApp((s) => (s.activeChatId ? s.queued[s.activeChatId] : undefined)) ?? EMPTY_QUEUE
   const [dragging, setDragging] = useState(false)
   const [ghost, setGhost] = useState<Ghost | null>(null)
@@ -134,6 +136,38 @@ export function Composer() {
   const submit = () => {
     const s = useApp.getState()
     if (!hasContent || sending.current) return
+    // /btw opens a linked aside chat with the rest of the line. Whole-token match so /btways doesn't.
+    const trimmed = draft.text.trim()
+    if (/^\/btw(?=\s|$)/.test(trimmed)) {
+      s.setDraftText('')
+      void s.startAside(trimmed.slice(4).trim())
+      return
+    }
+    // /partner <model> <text>: send the text to just one of the chat's two models.
+    // Whole-token match so /partners/partnered don't trigger.
+    if (/^\/partner(?=\s|$)/.test(trimmed)) {
+      const rest = trimmed.slice('/partner'.length).trim()
+      const sp = rest.search(/\s/)
+      const token = sp === -1 ? rest : rest.slice(0, sp)
+      const text = sp === -1 ? '' : rest.slice(sp + 1).trim()
+      const chat = s.activeChat
+      if (!collaboration || !chat?.partnerModelId) {
+        s.pushNotice({ level: 'warn', text: 'Turn on collaboration and pick a partner model to use /partner.' })
+        return
+      }
+      if (!token) return
+      const tok = token.toLowerCase()
+      const hit = (id?: string) => !!id && (id.toLowerCase() === tok || id.toLowerCase().startsWith(tok))
+      const lane = hit(chat.modelId) ? 'start' : hit(chat.partnerModelId) ? 'partner' : null
+      if (!lane) {
+        s.pushNotice({ level: 'warn', text: `No model matches "${token}". Use the start or partner model id.` })
+        return
+      }
+      if (!text) return
+      s.setDraftText('')
+      void s.sendToLane(text, lane)
+      return
+    }
     // While the AI is running, the store enqueues the message and drains it
     // when the current turn finishes. The hand-off animation still runs so the
     // user sees their text lift off; it just lands in the queue, not a turn.
@@ -235,6 +269,7 @@ export function Composer() {
             />
             <div className="composer__foot">
               <ModelPicker />
+              {collaboration && <PartnerModelPicker />}
               <ModePicker />
               <UltracodeButton />
               <AutoContinueButton />

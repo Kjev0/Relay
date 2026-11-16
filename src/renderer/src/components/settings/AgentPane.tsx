@@ -5,10 +5,13 @@ import { useEffect, useId, useMemo, useState } from 'react'
 import { ExternalLink, Folder, FolderOpen, FolderPlus, Pencil, Plus, Sliders, X } from 'lucide-react'
 import {
   MAX_AUTO_COMPACT_PERCENT,
+  MAX_AUTO_COMPACT_TARGET,
   MAX_AUTO_CONTINUE_CHARS,
+  MAX_DECLINE_CONTINUES_LIMIT,
   MAX_INSTRUCTIONS_CHARS,
   MAX_STEPS_LIMIT,
   MIN_AUTO_COMPACT_PERCENT,
+  MIN_AUTO_COMPACT_TARGET,
   type AgentSettings,
   type DeepPartial,
   type Effort,
@@ -82,7 +85,9 @@ export function AgentPane() {
     web: useId(),
     compact: useId(),
     compactPct: useId(),
+    compactTarget: useId(),
     overflow: useId(),
+    maxContinues: useId(),
     notify: useId()
   }
   const ag = settings?.agent
@@ -171,6 +176,13 @@ export function AgentPane() {
         {ag.defaultPermissionMode === 'yolo' && (
           <Note tone="warning">New chats will edit files and run commands without asking. Use it only in folders you can restore.</Note>
         )}
+        <Field
+          label="Collaboration (partner model)"
+          description="Add a second 'partner' model to a chat so two models work together. Off hides the partner picker."
+          htmlFor="agent-collab"
+        >
+          <Switch id="agent-collab" checked={ag.collaboration} onChange={(collaboration) => setAgent({ collaboration })} />
+        </Field>
         <Field
           label="Folders"
           layout="stack"
@@ -349,6 +361,20 @@ export function AgentPane() {
             onChange={(e) => setAgent({ autoContinue: { prompt: e.target.value } })}
           />
         </Field>
+        <Field
+          label="Max continues on decline"
+          description={`How many times in a row auto-continue may resume a declined reply before giving up. 1–${MAX_DECLINE_CONTINUES_LIMIT}. Only used while auto-continue on decline is on.`}
+          htmlFor={ids.maxContinues}
+        >
+          <NumberInput
+            id={ids.maxContinues}
+            className="set-w-sm"
+            value={ag.autoContinue.maxContinues}
+            min={1}
+            max={MAX_DECLINE_CONTINUES_LIMIT}
+            onCommit={(v) => v !== undefined && setAgent({ autoContinue: { maxContinues: v } })}
+          />
+        </Field>
       </Section>
 
       <Section
@@ -367,8 +393,8 @@ export function AgentPane() {
           />
         </Field>
         <Field
-          label="Trigger threshold"
-          description={`Compact when the estimate reaches this percent of the model's context window. ${MIN_AUTO_COMPACT_PERCENT}–${MAX_AUTO_COMPACT_PERCENT}%. Uses the provider's last reported token count when there is one. Models without a declared window skip this; the overflow switch below covers them.`}
+          label="Compact when context reaches"
+          description={`The trigger: compact when the estimate reaches this percent of the model's context window. ${MIN_AUTO_COMPACT_PERCENT}–${MAX_AUTO_COMPACT_PERCENT}%. Uses the provider's last reported token count when there is one. Models without a declared window skip this; the overflow switch below covers them.`}
           htmlFor={ids.compactPct}
         >
           <NumberInput
@@ -380,6 +406,22 @@ export function AgentPane() {
             step={5}
             unit="%"
             onCommit={(v) => v !== undefined && setAgent({ autoCompact: { thresholdPercent: v } })}
+          />
+        </Field>
+        <Field
+          label="Compact down to"
+          description={`The target size: the summary is budgeted at roughly this percent of the context window, so the model keeps more or less detail. ${MIN_AUTO_COMPACT_TARGET}–${MAX_AUTO_COMPACT_TARGET}%. Lower is more aggressive.`}
+          htmlFor={ids.compactTarget}
+        >
+          <NumberInput
+            id={ids.compactTarget}
+            className="set-w-sm"
+            value={ag.autoCompact.targetPercent}
+            min={MIN_AUTO_COMPACT_TARGET}
+            max={MAX_AUTO_COMPACT_TARGET}
+            step={5}
+            unit="%"
+            onCommit={(v) => v !== undefined && setAgent({ autoCompact: { targetPercent: v } })}
           />
         </Field>
         <Field

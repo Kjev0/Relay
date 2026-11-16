@@ -356,6 +356,18 @@
   height: 100%;
   overflow: visible;
   pointer-events: none;
+  /* contain the additive blend below to the glow's own layers, not the UI behind it */
+  isolation: isolate;
+}
+/* Additive light so the static border, its halo and the moving comets melt into one glow instead of
+   compositing over each other with hard alpha seams; transitions ease the slider changes so nothing snaps. */
+.edge-glow__track,
+.edge-glow__halo,
+.edge-glow__core {
+  mix-blend-mode: plus-lighter;
+  transition:
+    opacity var(--dur-2) var(--ease-out),
+    stroke var(--dur-2) var(--ease-out);
 }
 
 @media (forced-colors: active) {
