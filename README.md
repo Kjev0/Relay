@@ -56,7 +56,7 @@ It is built with Electron, React and TypeScript. The agent loop, tools and provi
 
 **Skills.** A skill is a folder with a `SKILL.md` (front matter with `name` and `description`, then instructions) plus any files it needs, the same format Claude Code uses. The AI sees each skill's name and description and loads it with `use_skill` when a task matches. Sources: your skills in the data folder, project skills in `.prism/skills/` or `.claude/skills/` of a chat folder, and Claude Code's `~/.claude/skills`.
 
-**Providers.** Presets for Anthropic, OpenAI, Google Gemini, Ollama, LM Studio, OpenRouter, Groq, DeepSeek, Mistral, xAI, Together AI, Fireworks AI and Azure OpenAI, or any custom server. API keys are encrypted with the operating system's key store and never reach the window.
+**Providers.** Presets for Anthropic, OpenAI, Google Gemini, Ollama, LM Studio, OpenRouter, Groq, DeepSeek, Kimi Code, Mistral, xAI, Together AI, Fireworks AI and Azure OpenAI, or any custom server. API keys are encrypted with the operating system's key store and never reach the window. Kimi Code can reuse your local Kimi CLI login.
 
 **Appearance.** Colorful mode with an aurora backdrop in three palettes, or glass mode where the window blurs the desktop behind it (Acrylic or Mica on Windows 11, vibrancy on macOS). Optional glowing edge, reduce motion, performance mode and interface size.
 
@@ -94,6 +94,21 @@ npm run dev
 | `npm run dist:win` / `dist:linux` / `dist:mac` | Packages an installer into `release/` (NSIS, tar.gz, dmg). |
 | `npm run typecheck` | Type-checks the main process and the renderer. |
 | `npm run test:parser` | Runs the stream parser tests. |
+| `npm run test:providers` | Tests Kimi credentials, refresh, streaming, tools and provider setup with isolated fake account data. |
+
+## Kimi Code
+
+1. Start `kimi` and sign in with `/login` if you have not already.
+2. In Relay, open **Settings > Providers > Add provider > Kimi Code**. Leave **Use Kimi credentials** enabled; no API key is needed.
+3. Click **Fetch models**, then **Test connection**, and select a model your membership allows. No credential path or API region needs to be entered.
+
+Relay automatically checks Kimi's environment overrides, current and legacy user profiles, and the installed CLI's `bin` location on `PATH`. It reads `config.toml` (or legacy `config.json`) and the `region` marker to select the active credential slot and the matching China or global endpoint. A sole regional login is also recognized when no configuration is present. `KIMI_CODE_HOME`, `KIMI_SHARE_DIR`, `KIMI_CODE_BASE_URL` and the Kimi OAuth host variables are honored. A configured missing or revoked login is reported rather than silently switching to another account.
+
+OAuth tokens and CLI-saved Kimi Code keys stay in the main process; they are not copied into provider settings or sent to the window. Expiring OAuth tokens are refreshed and atomically saved back to the CLI credential file. An initial HTTP 401 gets one refresh-and-retry attempt. Discovery reads known profiles without launching the CLI or searching the entire disk.
+
+To use a [Kimi Code API key](https://www.kimi.com/code/console) instead, turn **Use Kimi credentials** off and enter the key. Kimi Code credentials are separate from Moonshot's pay-as-you-go API keys. Local login tokens are sent only to the two official coding endpoints, with redirects disabled and Relay's own client identity.
+
+Model IDs and effort behavior follow the [Kimi Code model documentation](https://www.kimi.com/code/docs/en/kimi-code/models.html). Fetch models to get your account's actual context limits; Relay does not assume every membership has a million-token window. K3.1 Pro requires reasoning, while `kimi-for-coding-highspeed` has fixed thinking effort.
 
 ## Terminal version
 

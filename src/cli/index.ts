@@ -489,6 +489,7 @@ class Cli {
       const flags = [c.enabled ? paint('on', 'green', this.color) : paint('off', 'grey', this.color)]
       if (c.extra?.claudeCodeAuth === true) flags.push(paint('account', 'cyan', this.color))
       else if (c.extra?.antigravityAuth === true) flags.push(paint('account', 'cyan', this.color))
+      else if (c.kind === 'openai-compatible' && c.extra?.kimiCodeAuth === true) flags.push(paint('account', 'cyan', this.color))
       else if (c.hasKey) flags.push(paint('key', 'grey', this.color))
       if (c.id === active.config.id) flags.push(paint('← default', 'bold', this.color))
       process.stdout.write(`  ${c.name.padEnd(width)}  ${c.id.padEnd(28)}  ${c.kind.padEnd(18)} ${flags.join(' ')}\n`)

@@ -15,6 +15,7 @@
     "typecheck:web": "tsc --noEmit -p tsconfig.web.json",
     "typecheck": "npm run typecheck:node && npm run typecheck:web",
     "test:parser": "node --experimental-strip-types --no-warnings tests/parseSSE.test.ts",
+    "test:providers": "node scripts/test-providers.mjs",
     "build:cli": "node scripts/build-cli.mjs",
     "cli": "node scripts/build-cli.mjs && node out/cli/relay.js",
     "dist:win": "electron-vite build && electron-builder --win",
@@ -87,6 +88,7 @@
     "react-markdown": "^10.1.0",
     "rehype-highlight": "^7.0.2",
     "remark-gfm": "^4.0.1",
+    "smol-toml": "1.6.1",
     "zustand": "^5.0.15"
   }
 }

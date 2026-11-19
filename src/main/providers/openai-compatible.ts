@@ -5,6 +5,8 @@
 
 import { createHash } from 'node:crypto'
 import type { Effort, ModelInfo } from '@shared/types'
+import { KIMI_CODE_AUTH_FIELD } from '@shared/kimi-code'
+import { kimiCodeContext } from './kimi-code-auth'
 import {
   baseUrl,
   classifyCode,
@@ -54,7 +56,7 @@ export interface CompatQuirks {
   /** Put reasoning text back on assistant messages (DeepSeek with tools requires it). */
   replayReasoning: boolean
   /** How effort is requested: not at all, reasoning_effort, DeepSeek thinking switch, or OpenRouter's reasoning object. */
-  effortStyle: 'off' | 'reasoning_effort' | 'deepseek' | 'openrouter'
+  effortStyle: 'off' | 'reasoning_effort' | 'deepseek' | 'openrouter' | 'kimi'
   /** reasoning_effort accepts "none" (Mistral). */
   effortNone: boolean
   /** Mistral validates tool call ids as 9 alphanumerics: remap foreign ids deterministically. */
@@ -94,7 +96,7 @@ export function readQuirks(ctx: ProviderContext): CompatQuirks {
     supportsToolChoice: extraBool(ctx, 'supportsToolChoice', d.supportsToolChoice),
     supportsPdf: extraBool(ctx, 'supportsPdf', d.supportsPdf),
     replayReasoning: extraBool(ctx, 'replayReasoning', d.replayReasoning),
-    effortStyle: oneOf(extraString(ctx, 'effortStyle', d.effortStyle), ['off', 'reasoning_effort', 'deepseek', 'openrouter'], d.effortStyle),
+    effortStyle: oneOf(extraString(ctx, 'effortStyle', d.effortStyle), ['off', 'reasoning_effort', 'deepseek', 'openrouter', 'kimi'], d.effortStyle),
     effortNone: extraBool(ctx, 'effortNone', d.effortNone),
     toolIdStyle: oneOf(extraString(ctx, 'toolIdStyle', d.toolIdStyle), ['any', 'mistral'], d.toolIdStyle),
     thinkTags: extraBool(ctx, 'thinkTags', d.thinkTags),
@@ -127,6 +129,13 @@ function mistralId(id: string): string {
 
 function effortFields(q: CompatQuirks, info: ModelInfo | undefined, effort: Effort | undefined): Record<string, unknown> {
   if (effort === undefined || q.effortStyle === 'off') return {}
+  if (q.effortStyle === 'kimi') {
+    if (effort === 'none' && /^k3\.1-pro(?:-|$)/.test(info?.id ?? '')) {
+      throw new ProviderError('This Kimi Code model requires reasoning. Choose Low, Medium, High or Max effort.', 'bad_request')
+    }
+    if (info?.id === 'kimi-for-coding-highspeed' && effort !== 'none') return {}
+    return { reasoning_effort: effort === 'medium' ? 'high' : effort }
+  }
   if (q.effortStyle === 'openrouter') {
     // enabled:false is a 400 on endpoints where reasoning is mandatory, and the
     // model list does not say which those are. Without the object, models whose
@@ -600,9 +609,11 @@ export const openaiCompatible: ProviderDefinition = {
         { value: 'off', label: 'Do not send' },
         { value: 'reasoning_effort', label: 'reasoning_effort' },
         { value: 'deepseek', label: 'DeepSeek thinking switch' },
-        { value: 'openrouter', label: 'OpenRouter reasoning object' }
+        { value: 'openrouter', label: 'OpenRouter reasoning object' },
+        { value: 'kimi', label: 'Kimi Code (low / high / max)' }
       ]
     },
+    KIMI_CODE_AUTH_FIELD,
     { key: 'replayReasoning', label: 'Send reasoning back', type: 'toggle', default: false, help: 'Needed by DeepSeek when tools are used.' },
     { key: 'thinkTags', label: 'Read <think> tags as reasoning', type: 'toggle', default: false },
     {
@@ -625,6 +636,7 @@ export const openaiCompatible: ProviderDefinition = {
   ],
 
   async *stream(ctx, req) {
+    ctx = await kimiCodeContext(ctx, req.signal)
     const q = readQuirks(ctx)
     const base = baseUrl(ctx, undefined)
     const url = `${base}/chat/completions`
@@ -686,6 +698,7 @@ export const openaiCompatible: ProviderDefinition = {
   },
 
   async listModels(ctx, signal) {
+    ctx = await kimiCodeContext(ctx, signal)
     const base = baseUrl(ctx, undefined)
     const res = await requestJSON<Wire>(ctx, { url: `${base}/models`, headers: compatHeaders(ctx, readQuirks(ctx)), signal })
     const data: Wire[] = Array.isArray(res?.data) ? res.data : Array.isArray(res) ? res : []
@@ -705,6 +718,15 @@ export const openaiCompatible: ProviderDefinition = {
       if (Array.isArray(params)) {
         info.tools = params.includes('tools')
         if (params.includes('reasoning')) info.reasoning = true
+      }
+      if (ctx.config.presetId === 'kimi-code' || extraBool(ctx, 'kimiCodeAuth', false)) {
+        if (typeof m.display_name === 'string') info.label = m.display_name
+        if (typeof m.supports_reasoning === 'boolean') info.reasoning = m.supports_reasoning
+        if (typeof m.supports_image_in === 'boolean') info.vision = m.supports_image_in
+        if (Number.isSafeInteger(m.limit?.context) && m.limit.context > 0) info.contextWindow = m.limit.context
+        if (Array.isArray(m.modalities?.input)) info.vision = m.modalities.input.includes('image')
+        if (['only', 'both', 'none'].includes(m.reasoning?.type)) info.reasoning = m.reasoning.type !== 'none'
+        info.tools = typeof m.supports_tool_use === 'boolean' ? m.supports_tool_use : true
       }
       out.push(info)
     }

@@ -131,7 +131,7 @@ A service that speaks OpenAI Chat Completions (`POST {base}/chat/completions`) n
 | `systemRole` | `system` (default) or `developer` |
 | `supportsToolChoice` | Send `tool_choice: "auto"`; some servers reject the field |
 | `supportsPdf` | Send PDFs as file parts instead of a short note |
-| `effortStyle` | How reasoning effort is sent: `off`, `reasoning_effort`, `deepseek` or `openrouter` |
+| `effortStyle` | How reasoning effort is sent: `off`, `reasoning_effort`, `deepseek`, `openrouter` or `kimi` (preserves `max`, maps `medium` to `high`, respects Kimi's fixed/mandatory thinking models) |
 | `effortNone` | `reasoning_effort` accepts `"none"` |
 | `replayReasoning` | Send reasoning text back on assistant messages (DeepSeek needs this with tools) |
 | `toolIdStyle` | `mistral` remaps tool call ids to the 9-character form Mistral requires |
@@ -139,6 +139,9 @@ A service that speaks OpenAI Chat Completions (`POST {base}/chat/completions`) n
 | `authHeader` | `bearer` (default) or `api-key` |
 | `extraBody` | A JSON object merged into every request body |
 | `listModels` | `false` when the model list endpoint does not return callable ids (Azure deployments) |
+| `kimiCodeAuth` | Reuse local Kimi CLI credentials, refresh them and attach a Bearer token only to official Kimi Code endpoints |
+
+The Kimi Code preset and credential toggle live in `src/shared/kimi-code.ts` so the real provider form and browser preview use the same metadata. `src/main/providers/kimi-code-auth.ts` automatically discovers profile roots, reads the CLI's credential reference and region, and handles OAuth refresh or CLI-saved Coding keys. It uses pinned `smol-toml` 1.6.1, the same parser used by Kimi, rather than a partial TOML parser. The existing Chat Completions adapter handles messages, tools, reasoning replay and stream parsing. Credential formats, token slots and OAuth constants are pinned to upstream source commits in that module. Run `npm run test:providers` to verify these paths without accessing a real login.
 
 Presets work the same for the other kinds. Azure OpenAI, for example, is an `openai` preset with `authHeader: 'api-key'`.
 

@@ -16,6 +16,7 @@ import type {
   ScratchFile,
   TodoItem
 } from '@shared/types'
+import { KIMI_CODE_AUTH_FIELD, KIMI_CODE_PRESET } from '@shared/kimi-code'
 
 export type ToolBlock = Extract<Block, { type: 'tool' }>
 
@@ -150,6 +151,7 @@ export function providerDefinitions(): ProviderDefinitionInfo[] {
           ]
         },
         { key: 'streamUsage', label: 'Ask for token usage while streaming', type: 'toggle', default: true },
+        KIMI_CODE_AUTH_FIELD,
         {
           key: 'replayReasoning',
           label: 'Send reasoning back with tool results',
@@ -201,6 +203,7 @@ const m = (id: string, label?: string, more: Partial<ModelInfo> = {}): ModelInfo
 
 export function providerPresets(): ProviderPreset[] {
   return [
+    structuredClone(KIMI_CODE_PRESET),
     {
       id: 'openai',
       kind: 'openai',

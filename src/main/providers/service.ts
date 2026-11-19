@@ -186,6 +186,7 @@ function keyRequired(config: ProviderConfig, def: ProviderDefinition): boolean {
   if (config.extra?.claudeCodeAuth === true) return false
   if (config.extra?.codexAuth === true) return false
   if (config.extra?.antigravityAuth === true) return false
+  if (config.kind === 'openai-compatible' && config.extra?.kimiCodeAuth === true) return false
   return getPreset(config.presetId)?.needsKey ?? def.needsKey
 }
 

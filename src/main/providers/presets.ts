@@ -6,7 +6,7 @@
 // the adapters read:
 //   openai-compatible  maxTokensField, streamUsage, systemRole, supportsToolChoice,
 //                      supportsPdf, replayReasoning, effortStyle, effortNone,
-//                      toolIdStyle, thinkTags, authHeader, extraBody
+//                      toolIdStyle, thinkTags, authHeader, extraBody, kimiCodeAuth
 //   openai             authHeader, reasoningSummary
 //   ollama             numCtx, keepAlive
 //   anthropic          serverFallback
@@ -14,6 +14,7 @@
 //                      return what can actually be called (Azure deployments)
 
 import type { ModelInfo, ProviderPreset } from '@shared/types'
+import { KIMI_CODE_PRESET } from '@shared/kimi-code'
 import { ANTHROPIC_MODELS } from './anthropic'
 import { GEMINI_MODELS } from './gemini'
 import { OPENAI_MODELS } from './openai'
@@ -113,6 +114,7 @@ export const PRESETS: ProviderPreset[] = [
     // with tools, DeepSeek rejects the next request unless reasoning_content is sent back
     extra: { streamUsage: true, replayReasoning: true, effortStyle: 'deepseek' }
   },
+  KIMI_CODE_PRESET,
   {
     id: 'mistral',
     kind: 'openai-compatible',

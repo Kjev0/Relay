@@ -350,7 +350,7 @@ export function describeProviderError(err: unknown): string {
     truncated: 'The provider sent a truncated stream (one or more events were cut off). Try again.',
     aborted: 'Stopped.'
   }
-  const lead = hint[e.kind]
+  const lead = e.kind === 'auth' && e.status === undefined ? undefined : hint[e.kind]
   let text = [lead, e.message && e.message !== lead ? e.message : undefined].filter(Boolean).join(' ')
   if (e.requestId) text += ` (request ${e.requestId})`
   return text
