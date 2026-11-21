@@ -395,21 +395,29 @@
 .sp-wf--failed {
   box-shadow: inset 0 0 0 1px oklch(from var(--danger) l c h / 0.5);
 }
-/* The whole header is a button so the card toggles with one click anywhere on it. */
+/* Header row: a toggle button plus the delete button as siblings (buttons can't nest). */
 .sp-wf__head {
   display: flex;
   align-items: center;
   gap: 8px;
   width: 100%;
-  padding: 0;
   margin: calc(-1 * var(--sp-0_5)) 0;
+}
+/* The toggle fills the row so the card toggles with one click almost anywhere on it. */
+.sp-wf__toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  padding: 0;
   background: transparent;
   border: 0;
   color: inherit;
   text-align: left;
   cursor: pointer;
 }
-.sp-wf__head:focus-visible {
+.sp-wf__toggle:focus-visible {
   outline-offset: 2px;
 }
 .sp-wf__chev {

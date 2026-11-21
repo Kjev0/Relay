@@ -80,25 +80,27 @@ function WorkflowCard({ workflow, busy }: { workflow: Workflow; busy: boolean })
 
   return (
     <li className={cx('sp-wf', `sp-wf--${workflow.status}`, open && 'is-open')}>
-      <button
-        type="button"
-        className="sp-wf__head"
-        aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
-      >
-        <span className="sp-wf__chev" aria-hidden>
-          {open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-        </span>
-        <WorkflowStatusIcon status={workflow.status} busy={busy} />
-        <span className="sp-wf__titles">
-          <span className="sp-wf__name truncate" title={workflow.name}>
-            {workflow.name}
+      <div className="sp-wf__head">
+        <button
+          type="button"
+          className="sp-wf__toggle"
+          aria-expanded={open}
+          onClick={() => setOpen((v) => !v)}
+        >
+          <span className="sp-wf__chev" aria-hidden>
+            {open ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
           </span>
-          <span className="sp-wf__status t-meta">{WORKFLOW_STATUS_WORD[workflow.status]}</span>
-        </span>
-        <span className="sp-wf__count num" title={`${done} of ${total} tasks done`}>
-          {done}/{total}
-        </span>
+          <WorkflowStatusIcon status={workflow.status} busy={busy} />
+          <span className="sp-wf__titles">
+            <span className="sp-wf__name truncate" title={workflow.name}>
+              {workflow.name}
+            </span>
+            <span className="sp-wf__status t-meta">{WORKFLOW_STATUS_WORD[workflow.status]}</span>
+          </span>
+          <span className="sp-wf__count num" title={`${done} of ${total} tasks done`}>
+            {done}/{total}
+          </span>
+        </button>
         <IconButton
           icon={Trash2}
           size="sm"
@@ -107,7 +109,7 @@ function WorkflowCard({ workflow, busy }: { workflow: Workflow; busy: boolean })
           onClick={remove}
           className="sp-wf__delete"
         />
-      </button>
+      </div>
       {total > 0 && (
         <div className="sp-wf__meter" aria-hidden>
           <span className="sp-wf__meter-fill" style={{ width: `${pct}%` }} />
