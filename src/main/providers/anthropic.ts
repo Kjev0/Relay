@@ -635,7 +635,7 @@ export const anthropic: ProviderDefinition = {
         const creds = await readClaudeCodeCreds(force)
         if (!creds) {
           throw new ProviderError(
-            'Could not read Claude Code credentials from ~/.claude/.credentials.json. Is Claude CLI installed and logged in?',
+            'No usable Claude Code login in ~/.claude/.credentials.json (file missing, or token empty because the login expired). Run `claude`, then `/login`, and retry.',
             'auth'
           )
         }
