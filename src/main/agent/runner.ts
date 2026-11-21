@@ -1750,11 +1750,15 @@ function friendlyError(err: unknown, target: Target): string {
   const e = toProviderError(err)
   let text: string
   switch (e.kind) {
+    // Keep the provider's own reason (login expired, plan lacks the model); same rule as describeProviderError.
     case 'auth':
-      text = 'The API key was rejected. Check it in Settings > Providers.'
+      text =
+        e.status === undefined
+          ? sentence(e.message) || 'The provider rejected the login.'
+          : ['The API key was rejected. Check it in Settings > Providers.', sentence(e.message)].filter(Boolean).join(' ')
       break
     case 'permission':
-      text = 'This API key has no access to this model or endpoint. Check its permissions with the provider.'
+      text = ['This API key has no access to this model or endpoint.', sentence(e.message)].filter(Boolean).join(' ')
       break
     case 'quota':
       text = 'The provider says the account is out of credits or reached its spend limit. Check billing with the provider.'

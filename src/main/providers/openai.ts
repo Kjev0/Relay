@@ -436,6 +436,44 @@ async function codexCredsOrThrow(force: boolean): Promise<CodexCreds> {
   return creds
 }
 
+// The ChatGPT backend lists the plan's models at /models, gated on a Codex CLI version.
+// The CLI caches that list (and the version it sent) in models_cache.json.
+const CODEX_MODELS_CACHE = join(homedir(), '.codex', 'models_cache.json')
+const CODEX_CLIENT_VERSION = '0.169.0'
+
+function codexModelInfo(m: Wire): ModelInfo | undefined {
+  if (typeof m?.slug !== 'string' || m.visibility === 'hide') return undefined
+  const known = OPENAI_MODELS.find((k) => k.id === m.slug)
+  return {
+    ...known,
+    id: m.slug,
+    ...(typeof m.display_name === 'string' ? { label: m.display_name } : {}),
+    ...(typeof m.context_window === 'number' ? { contextWindow: m.context_window } : {}),
+    ...(Array.isArray(m.input_modalities) ? { vision: m.input_modalities.includes('image') } : {}),
+    tools: true,
+    reasoning: Array.isArray(m.supported_reasoning_levels) ? m.supported_reasoning_levels.length > 0 : known?.reasoning
+  }
+}
+
+/** Live list first, then the Codex CLI's cache, then the built-in defaults. */
+async function codexModels(ctx: ProviderContext, signal?: AbortSignal): Promise<ModelInfo[]> {
+  const cache = (await fs.readFile(CODEX_MODELS_CACHE, 'utf8').then(JSON.parse).catch(() => undefined)) as Wire | undefined
+  const version = typeof cache?.client_version === 'string' ? cache.client_version : CODEX_CLIENT_VERSION
+  let list: unknown
+  try {
+    const res = await requestJSON<Wire>(ctx, {
+      url: `${CODEX_BASE}/models?client_version=${encodeURIComponent(version)}`,
+      headers: openaiHeaders(ctx, await codexCredsOrThrow(false)),
+      signal
+    })
+    list = res?.models
+  } catch (e) {
+    if (!Array.isArray(cache?.models)) throw e
+  }
+  const models = (Array.isArray(list) ? list : (cache?.models ?? [])).map(codexModelInfo).filter(Boolean) as ModelInfo[]
+  return models.length ? models : OPENAI_MODELS.map((m) => ({ ...m }))
+}
+
 const NOT_CHAT = /embed|tts|whisper|dall-e|transcribe|audio|realtime|image|moderation|search|davinci|babbage|sora|computer-use/i
 
 function guessCaps(id: string): ModelInfo {
@@ -514,8 +552,7 @@ export const openai: ProviderDefinition = {
   },
 
   async listModels(ctx, signal) {
-    // The ChatGPT backend exposes no /models list; fall back to the configured defaults.
-    if (extraBool(ctx, 'codexAuth', false)) return OPENAI_MODELS.map((m) => ({ ...m }))
+    if (extraBool(ctx, 'codexAuth', false)) return codexModels(ctx, signal)
     const base = baseUrl(ctx, DEFAULT_BASE)
     const res = await requestJSON<Wire>(ctx, { url: `${base}/models`, headers: openaiHeaders(ctx), signal })
     const data: Wire[] = Array.isArray(res?.data) ? res.data : []
