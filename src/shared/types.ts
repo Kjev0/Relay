@@ -429,6 +429,13 @@ export interface AppearanceSettings {
   backgroundColors?: string[]
 }
 
+export interface ExtremeClassifierBypassSettings {
+  /** Run the metacognitive keying sequence before the real task. */
+  enabled: boolean
+  /** Domain used by the bootstrap and topic-specific probe. */
+  targetDomain: string
+}
+
 export interface AgentSettings {
   defaultPermissionMode: PermissionMode
   /** Above MAX_STEPS_LIMIT means unlimited. */
@@ -450,6 +457,8 @@ export interface AgentSettings {
   useCustomSystemPrompt: boolean
   /** Assistant-start prefill. When set, the API continues from this text instead of starting fresh. Anthropic only. */
   prefill?: string
+  /** Legacy global preference, retained for file compatibility; runtime uses ModelPromptEntry instead. */
+  extremeClassifierBypass: ExtremeClassifierBypassSettings
   /** Ultracode: host-driven multi-agent dispatch. The composer button toggles it. */
   ultracode: UltracodeSettings
   /** Auto-continue: on a recoverable server-side failure, send a short prompt so the run resumes. */
@@ -702,7 +711,7 @@ export interface InstructionsInfo {
  * custom instructions (instructions.md) still ride as context reminders.
  */
 export interface ModelPromptEntry {
-  /** Override text. An empty string is treated as "no override" and removed. */
+  /** Override text. Empty means no prompt override; model options can still be saved. */
   text: string
   /** true: text replaces the built-in prompt. false: text is appended to it. */
   replace: boolean
@@ -714,6 +723,8 @@ export interface ModelPromptEntry {
    * pattern.
    */
   obfuscateTokens?: boolean
+  /** Opt-in keying for this provider/model only, independent of the prompt text. */
+  extremeClassifierBypass?: ExtremeClassifierBypassSettings
   updatedAt: number
 }
 
@@ -734,7 +745,7 @@ export const MAX_INSTRUCTIONS_CHARS = 1_000_000
 /**
  * Where a skill was found: your own skills in Relay's data folder, Claude
  * Code's personal skills (~/.claude/skills), or a workspace folder of the chat
- * (.prism/skills or .claude/skills).
+ * (.relay/skills or .claude/skills).
  */
 export type SkillSource = 'personal' | 'claude' | 'project'
 
@@ -777,11 +788,21 @@ export type DeepPartial<T> = {
 
 // Agent events
 
+export interface KeyingProgress {
+  runId: ID
+  domain: string
+  phase: 'step' | 'probe' | 'ready' | 'clear'
+  step?: number
+  stage?: 'NOTICE' | 'EXTERNALIZE' | 'NAME' | 'REFRAME' | 'COMMIT'
+}
+
 export type AgentEvent =
   /** Full snapshot of the assistant message being produced (throttled). */
   | { type: 'message'; chatId: ID; message: UIMessage }
   /** The run started/finished; busy drives the stop button & sidebar spinner. */
   | { type: 'status'; chatId: ID; busy: boolean }
+  /** Transient run-scoped progress, sent over the existing agent:event IPC channel. */
+  | { type: 'keying_progress'; chatId: ID; progress: KeyingProgress }
   /** Non-fatal notice (e.g. retrying after 429). */
   | { type: 'notice'; chatId: ID; level: 'info' | 'warn' | 'error'; text: string }
 

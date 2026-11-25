@@ -236,7 +236,7 @@ Where Relay looks:
 | Location | Notes |
 | --- | --- |
 | `<data folder>/skills/<name>/` | Your skills. Settings > Skills creates, imports (folders or `.zip`) and edits them. |
-| `<chat folder>/.prism/skills/<name>/` or `.claude/skills/<name>/` | Project skills, for chats that have that folder. Commit them with the project. |
+| `<chat folder>/.relay/skills/<name>/` or `.claude/skills/<name>/` | Project skills, for chats that have that folder. Commit them with the project. |
 | `~/.claude/skills/<name>/` | Claude Code's personal skills (can be turned off in Settings > Skills). |
 
 `src/main/skills.ts` finds and parses skills, `src/main/tools/use-skill.ts` is the tool that loads one, and `src/main/agent/context.ts` lists the available skills for the model.
@@ -251,8 +251,6 @@ A palette is a set of color tokens plus a few native colors. Nebula, Lagoon and 
 4. `src/main/settings.ts`: add the id to the `palette` list in `mergeAppearance`, or saved settings will reject it.
 5. `src/renderer/src/lib/theme.ts`: add the id to `PALETTES`.
 6. `src/renderer/src/components/settings/AppearancePane.tsx`: add `{ id, label, hues }` to `PALETTES`, and add the swatch colors for dark and light to `settings.css` (`.set-swatch[data-swatch='<id>']`).
-
-Report 02 in `docs/research/02-color-typography-motion.md` (Appendix A) explains how the existing palettes were derived.
 
 ## Permission levels
 

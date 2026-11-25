@@ -6,7 +6,7 @@
 // URL overrides for screenshots: ?glow=1 ?mode=glass ?palette=lagoon|orchid
 // ?theme=light ?empty=1 (start with no chats).
 
-import type { PrismAPI, Unsubscribe } from '@shared/api'
+import type { RelayAPI, Unsubscribe } from '@shared/api'
 import type {
   AgentEvent,
   ApprovalDecision,
@@ -279,7 +279,7 @@ function previewOf(chat: Chat): string {
   return raw.replace(/[`*#>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 140)
 }
 
-export function createMockApi(): PrismAPI {
+export function createMockApi(): RelayAPI {
   const query = new URLSearchParams(typeof location === 'undefined' ? '' : location.search)
   const empty = query.get('empty') === '1'
   const startedAt = Date.now()
@@ -741,7 +741,7 @@ export function createMockApi(): PrismAPI {
     return cfg
   }
 
-  const api: PrismAPI = {
+  const api: RelayAPI = {
     platform: 'web',
 
     window: {
@@ -1193,10 +1193,11 @@ export function createMockApi(): PrismAPI {
       async set(providerId, modelId, entry) {
         if (typeof entry?.text !== 'string') throw new Error('Prompt text must be text.')
         const key = `${providerId}|${modelId}`
-        if (!entry.text.trim()) {
+        const extremeClassifierBypass = entry.extremeClassifierBypass ?? modelPromptsMap[key]?.extremeClassifierBypass
+        if (!entry.text.trim() && !entry.obfuscateTokens && !extremeClassifierBypass) {
           delete modelPromptsMap[key]
         } else {
-          modelPromptsMap[key] = { text: entry.text, replace: !!entry.replace, updatedAt: Date.now() }
+          modelPromptsMap[key] = { ...entry, extremeClassifierBypass, updatedAt: Date.now() }
         }
         const next = { ...modelPromptsMap }
         ev.modelPrompts.emit(next)

@@ -47,6 +47,9 @@ export const paths = {
   get workflows() {
     return join(this.root, 'workflows.json')
   },
+  get keyingLog() {
+    return join(this.root, 'keying.jsonl')
+  },
   get skillsDir() {
     return join(this.root, 'skills')
   },

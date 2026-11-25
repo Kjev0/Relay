@@ -98,6 +98,13 @@ export interface ProviderContext {
   apiKey?: string
   /** fetch implementation to use (Electron net.fetch in the app, global fetch in tests). */
   fetch: typeof fetch
+  /** Per-call transport policy; never persisted or shared with another run/request. */
+  streamPolicy?: {
+    phase: 'bootstrap' | 'task' | 'title'
+    runId: string
+    onFirstByte?: () => void
+    log?: (line: string) => void
+  }
 }
 
 export interface ProviderDefinition extends ProviderDefinitionInfo {

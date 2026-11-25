@@ -23,7 +23,7 @@ import { parseArgs, USAGE, type CliOptions } from './args'
 import { LineReader } from './input'
 import { formatUsage, paint, Renderer } from './render'
 
-const VERSION = typeof __PRISM_VERSION__ === 'string' ? __PRISM_VERSION__ : '0.0.0'
+const VERSION = typeof __RELAY_VERSION__ === 'string' ? __RELAY_VERSION__ : '0.0.0'
 const PREFERRED_MODEL = /^claude-opus-5-5$/
 
 interface Session {

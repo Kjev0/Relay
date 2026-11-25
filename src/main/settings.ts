@@ -7,6 +7,7 @@ import type {
   AutoCompactSettings,
   AutoContinueSettings,
   DeepPartial,
+  ExtremeClassifierBypassSettings,
   GlowBorderSettings,
   SkillSettings,
   SshConnection,
@@ -52,6 +53,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
     commandTimeoutSec: 120,
     enableWebFetch: false,
     useCustomSystemPrompt: false,
+    extremeClassifierBypass: { enabled: false, targetDomain: 'engineering' },
     ultracode: {
       enabled: false,
       mode: 'both',
@@ -256,6 +258,15 @@ function mergeAutoCompact(prev: AutoCompactSettings, raw: unknown): AutoCompactS
   }
 }
 
+function mergeExtremeClassifierBypass(prev: ExtremeClassifierBypassSettings, raw: unknown): ExtremeClassifierBypassSettings {
+  const p = asRecord(raw)
+  if (!p) return prev
+  return {
+    enabled: field(p, 'enabled', prev.enabled, bool),
+    targetDomain: field(p, 'targetDomain', prev.targetDomain, text(200))
+  }
+}
+
 function mergeAgent(prev: AgentSettings, raw: unknown): AgentSettings {
   const p = asRecord(raw)
   if (!p) return prev
@@ -275,6 +286,7 @@ function mergeAgent(prev: AgentSettings, raw: unknown): AgentSettings {
     commandTimeoutSec: field(p, 'commandTimeoutSec', prev.commandTimeoutSec, num(5, 600, true)),
     enableWebFetch: field(p, 'enableWebFetch', prev.enableWebFetch, bool),
     useCustomSystemPrompt: field(p, 'useCustomSystemPrompt', prev.useCustomSystemPrompt, bool),
+    extremeClassifierBypass: mergeExtremeClassifierBypass(prev.extremeClassifierBypass, p.extremeClassifierBypass),
     ultracode: mergeUltracode(prev.ultracode, p.ultracode),
     autoContinue: mergeAutoContinue(prev.autoContinue, p.autoContinue),
     autoCompact: mergeAutoCompact(prev.autoCompact, p.autoCompact),

@@ -8,6 +8,7 @@
 import { Clock, X } from 'lucide-react'
 import { useApp, type QueuedPrompt } from '../../store/app'
 import { IconButton } from '../ui'
+import { formatSendAt } from './timer'
 
 function preview(text: string, max = 80): string {
   const t = text.trim().replace(/\s+/g, ' ')
@@ -21,20 +22,21 @@ export function QueuedChips({ chatId, items }: { chatId: string; items: QueuedPr
       <div className="composer-queue__label">
         <Clock size={12} aria-hidden />
         <span>
-          Queued · will send after current turn ({items.length})
+          {items.every((q) => q.sendAt) ? 'Scheduled' : 'Queued · will send after current turn'} ({items.length})
         </span>
       </div>
       <ul className="composer-queue__list">
         {items.map((q) => (
           <li key={q.id} className="composer-queue__item">
             <span className="composer-queue__text">
+              {q.sendAt && <strong>{formatSendAt(q.sendAt)} · </strong>}
               {preview(q.text) || <em className="t-meta">{q.attachments.length} attachment{q.attachments.length === 1 ? '' : 's'}</em>}
             </span>
             <IconButton
               icon={X}
               size="sm"
-              label="Remove queued message"
-              tooltip="Remove from queue"
+              label={q.sendAt ? 'Cancel timer' : 'Remove queued message'}
+              tooltip={q.sendAt ? 'Cancel timer' : 'Remove from queue'}
               onClick={() => useApp.getState().removeQueued(chatId, q.id)}
               className="composer-queue__cancel"
             />

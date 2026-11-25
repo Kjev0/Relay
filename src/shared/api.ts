@@ -1,4 +1,4 @@
-// The typed bridge exposed by the preload script as `window.prism`.
+// The typed bridge exposed by the preload script as `window.relay`.
 // Main implements every channel in src/main/ipc.ts; the renderer only talks
 // to main through this interface (see src/renderer/src/lib/bridge.ts).
 
@@ -16,6 +16,7 @@ import type {
   InstructionsInfo,
   McpInfo,
   ModelInfo,
+  ModelPromptEntry,
   ModelPromptsMap,
   PickedFile,
   ProviderConfig,
@@ -32,7 +33,7 @@ import type {
 
 export type Unsubscribe = () => void
 
-export interface PrismAPI {
+export interface RelayAPI {
   platform: 'win32' | 'darwin' | 'linux' | 'web'
 
   window: {
@@ -193,11 +194,11 @@ export interface PrismAPI {
   modelPrompts: {
     /** Every stored override, keyed by "<providerId>|<modelId>". */
     list(): Promise<ModelPromptsMap>
-    /** Save or replace one entry. Rejects text over MAX_MODEL_PROMPT_CHARS. Empty text + no obfuscateTokens removes it. */
+    /** Save model options and prompt text. Blank text is valid when per-model options are present. */
     set(
       providerId: ID,
       modelId: string,
-      entry: { text: string; replace: boolean; obfuscateTokens?: boolean }
+      entry: Omit<ModelPromptEntry, 'updatedAt'>
     ): Promise<ModelPromptsMap>
     /** Drop the entry for one model. No-op when none is stored. */
     remove(providerId: ID, modelId: string): Promise<ModelPromptsMap>

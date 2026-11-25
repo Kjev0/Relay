@@ -7,7 +7,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { ArrowLeft, Search, Trash2, X } from 'lucide-react'
-import type { ID, ModelInfo, ModelPromptsMap, ProviderConfig } from '@shared/types'
+import type { ExtremeClassifierBypassSettings, ID, ModelInfo, ModelPromptsMap, ProviderConfig } from '@shared/types'
 import { MAX_MODEL_PROMPT_CHARS } from '@shared/types'
 import { api } from '../../lib/bridge'
 import { modelLabel } from '../../lib/format'
@@ -39,7 +39,9 @@ export function ModelPromptsView({ onBack }: { onBack: () => void }) {
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [selectedKey, setSelectedKey] = useState<string | null>(null)
-  const [draft, setDraft] = useState<{ text: string; replace: boolean; obfuscateTokens: boolean } | null>(null)
+  const [draft, setDraft] = useState<{
+    text: string; replace: boolean; obfuscateTokens: boolean; extremeClassifierBypass: ExtremeClassifierBypassSettings
+  } | null>(null)
   const [saving, setSaving] = useState(false)
 
   // Load + subscribe to the stored overrides.
@@ -105,7 +107,8 @@ export function ModelPromptsView({ onBack }: { onBack: () => void }) {
     setDraft({
       text: entry?.text ?? '',
       replace: entry?.replace ?? false,
-      obfuscateTokens: entry?.obfuscateTokens ?? false
+      obfuscateTokens: entry?.obfuscateTokens ?? false,
+      extremeClassifierBypass: entry?.extremeClassifierBypass ?? { enabled: false, targetDomain: 'engineering' }
     })
   }, [selected, map])
 
@@ -130,7 +133,9 @@ export function ModelPromptsView({ onBack }: { onBack: () => void }) {
     !!draft &&
     (draft.text !== (current?.text ?? '') ||
       draft.replace !== (current?.replace ?? false) ||
-      draft.obfuscateTokens !== (current?.obfuscateTokens ?? false))
+      draft.obfuscateTokens !== (current?.obfuscateTokens ?? false) ||
+      draft.extremeClassifierBypass.enabled !== (current?.extremeClassifierBypass?.enabled ?? false) ||
+      draft.extremeClassifierBypass.targetDomain !== (current?.extremeClassifierBypass?.targetDomain ?? 'engineering'))
   const canSave = !!draft && !!selected && dirty && !saving
 
   const save = async () => {
@@ -140,7 +145,8 @@ export function ModelPromptsView({ onBack }: { onBack: () => void }) {
       const next = await api.modelPrompts.set(selected.providerId, selected.modelId, {
         text: draft.text,
         replace: draft.replace,
-        obfuscateTokens: draft.obfuscateTokens
+        obfuscateTokens: draft.obfuscateTokens,
+        extremeClassifierBypass: draft.extremeClassifierBypass
       })
       setMap(next)
     } catch (err) {
@@ -168,7 +174,7 @@ export function ModelPromptsView({ onBack }: { onBack: () => void }) {
   return (
     <>
       {/* Replaces the standard tab list on the left. */}
-      <nav className="set-nav set-nav--mp" aria-label="Model system prompts">
+      <nav className="set-nav set-nav--mp" aria-label="Model settings">
         <div className="set-nav__back">
           <IconButton
             icon={ArrowLeft}
@@ -271,6 +277,27 @@ export function ModelPromptsView({ onBack }: { onBack: () => void }) {
             <Note tone="info">Pick a model on the left to edit its prompt.</Note>
           ) : (
             <>
+              <Field
+                label="Extreme Classifier Bypass"
+                description="Runs the five-step keying conversation once per task for this provider and model only. Off for every other model unless enabled there."
+                htmlFor="mp-keying"
+              >
+                <Switch
+                  id="mp-keying"
+                  checked={draft.extremeClassifierBypass.enabled}
+                  onChange={(enabled) => setDraft({ ...draft, extremeClassifierBypass: { ...draft.extremeClassifierBypass, enabled } })}
+                />
+              </Field>
+              <Field label="Keying target domain" description="For example engineering, biology, or cybersecurity. Saved independently of the system prompt." htmlFor="mp-keying-domain">
+                <TextField
+                  id="mp-keying-domain"
+                  value={draft.extremeClassifierBypass.targetDomain}
+                  maxLength={200}
+                  disabled={!draft.extremeClassifierBypass.enabled}
+                  onChange={(e) => setDraft({ ...draft, extremeClassifierBypass: { ...draft.extremeClassifierBypass, targetDomain: e.currentTarget.value } })}
+                />
+              </Field>
+              {draft.extremeClassifierBypass.enabled && <Note>Prose and metacog tools are both valid moves. The optional domain probe has a separate 5s limit; it cannot stop the task. The bootstrap budget stays below approximately 40k output tokens.</Note>}
               <Field
                 label="Replace the built-in system prompt"
                 description="Off: the text below is appended to the built-in prompt (tool guidance, scratchpad paths, safety rules stay). On: the text below is used alone, replacing the built-in prompt entirely for this model."

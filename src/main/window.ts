@@ -224,7 +224,7 @@ function leaveGlass(win: BrowserWindow, a: AppearanceSettings): void {
 }
 
 // Bounds persistence. The file lives next to settings.json; display targeting
-// for test runs (--prism-display=secondary) neither reads nor writes it.
+// for test runs (--relay-display=secondary) neither reads nor writes it.
 
 interface SavedWindowState {
   bounds: Rectangle

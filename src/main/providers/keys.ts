@@ -102,7 +102,7 @@ async function persist(): Promise<void> {
 
 /** Environment variable that supplies a key the OS key store cannot hold (headless CLI, CI). */
 export function envKeyName(id: string): string {
-  return `PRISM_KEY_${id.replace(/[^A-Za-z0-9]+/g, '_').toUpperCase()}`
+  return `RELAY_KEY_${id.replace(/[^A-Za-z0-9]+/g, '_').toUpperCase()}`
 }
 
 async function loadOnce(): Promise<void> {

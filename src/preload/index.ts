@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, webUtils, type IpcRendererEvent } from 'electron'
-import { IPC, type PrismAPI, type Unsubscribe } from '../shared/api'
+import { IPC, type RelayAPI, type Unsubscribe } from '../shared/api'
 
 const invoke = (channel: string, ...args: unknown[]) => ipcRenderer.invoke(channel, ...args)
 
@@ -15,7 +15,7 @@ const platform = (['win32', 'darwin', 'linux'] as const).includes(process.platfo
   ? (process.platform as 'win32' | 'darwin' | 'linux')
   : 'linux'
 
-const api: PrismAPI = {
+const api: RelayAPI = {
   platform,
 
   window: {
@@ -155,4 +155,4 @@ const api: PrismAPI = {
   }
 }
 
-contextBridge.exposeInMainWorld('prism', api)
+contextBridge.exposeInMainWorld('relay', api)

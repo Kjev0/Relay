@@ -2,7 +2,7 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "prism-web",
+      "name": "relay-web",
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "web"],
       "port": 5199

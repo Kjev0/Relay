@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto'
+import { setImmediate as yieldToEventLoop } from 'node:timers/promises'
 import type {
   AgentEvent,
   ApprovalDecision,
@@ -49,6 +50,8 @@ import { flattenForLane, toProviderMessages } from './history'
 import { decide, type PermissionDecision } from './permissions'
 import { buildSystemPrompt } from './prompt'
 import { generateTitle } from './title'
+import { KeyingEngine, keyingRefusalShape, looksLikeRefusal, type KeyingRefusalShape, type KeyingTurn } from './keying'
+import { writeKeyingLog } from './keying-log'
 
 /**
  * Session-scoped system prompt override, set by a host that keeps its prompt
@@ -140,6 +143,13 @@ interface Run {
   maxTokensBoost?: number
   /** Step at which the run last compacted on overflow; a second overflow there is final. */
   compactedAt?: number
+  /** Optional per-task metacognitive keying session, kept ahead of the real task history. */
+  keying?: KeyingEngine
+  /** One promise per assistant-message/run id, retained across overflow and task retries. */
+  keyingReady?: Promise<void>
+  keyingDomain?: string
+  keyingFallbackUsed?: boolean
+  keyingRefusalShape?: KeyingRefusalShape
   /** True for a collaboration lane run (registered in collabRuns, busy managed at the session level). */
   collab?: boolean
   /** Registry key for a collaboration run: `${chatId}#${lane}`. */
@@ -284,7 +294,8 @@ export const agentRunner: AgentRunner = {
     collabControllers.get(chatId)?.abort()
     const run = runs.get(chatId)
     if (!run) return
-    run.controller.abort()
+    run.controller.abort({ cause: 'user' })
+    clearKeyingProgress(run)
     for (const settle of run.approvals.values()) settle(null)
     run.approvals.clear()
     dropStreamingCalls(run)
@@ -739,7 +750,7 @@ async function execute(run: Run, target: Target): Promise<void> {
       if (signal.aborted) break
       if (!messageInChat(run)) {
         // the chat was deleted or truncated under us
-        run.controller.abort()
+        run.controller.abort({ cause: 'run-invalidated' })
         break
       }
       if (step >= maxSteps) {
@@ -779,9 +790,10 @@ async function execute(run: Run, target: Target): Promise<void> {
         }
         if (signal.aborted) break
         if (!messageInChat(run)) {
-          run.controller.abort()
+          run.controller.abort({ cause: 'run-invalidated' })
           break
         }
+        await prepareKeying(run, target, definition, ctx)
       }
       let finished: boolean
       try {
@@ -792,10 +804,14 @@ async function execute(run: Run, target: Target): Promise<void> {
         step = next - 1
         continue
       }
-      if (!commit(run)) run.controller.abort()
+      if (!commit(run)) run.controller.abort({ cause: 'run-invalidated' })
       if (finished || run.endAfterStep || signal.aborted) break
     }
     if (!signal.aborted) {
+      if (run.keying && run.keyingDomain) {
+        const refused = message.stopReason === 'refusal'
+        run.keying.recordTaskResult(run.keyingDomain, refused, refused ? run.keyingRefusalShape : undefined)
+      }
       message.status = 'done'
       if (hitLimit) {
         message.stopReason = 'max_steps'
@@ -813,8 +829,101 @@ async function execute(run: Run, target: Target): Promise<void> {
       message.error = friendlyError(err, target)
     }
   } finally {
+    clearKeyingProgress(run)
+    if (run.keying) await run.keying.flush().catch((err) => console.warn('[keying] could not write task log', err))
     finish(run)
   }
+}
+
+function clearKeyingProgress(run: Run): void {
+  if (!run.keyingDomain) return
+  events.emit({ type: 'keying_progress', chatId: run.chatId, progress: {
+    runId: run.message.id, domain: run.keyingDomain, phase: 'clear'
+  } })
+}
+
+/** Bootstrap once, then prepend its live history to every real task step. */
+async function prepareKeying(run: Run, target: Target, definition: ProviderDefinition, pctx: ProviderContext): Promise<void> {
+  if (run.keyingReady) return run.keyingReady
+  const settings = settingsStore.get()
+  const config = modelPromptsStore.get(target.providerId, target.model)?.extremeClassifierBypass
+  if (!config?.enabled) return
+  const domain = config.targetDomain.trim() || 'engineering'
+  const keying = new KeyingEngine({
+    taskId: run.message.id,
+    model: target.model,
+    transport: (req) => collectKeyingTurn(run, definition, pctx, req),
+    signal: run.controller.signal,
+    toolsSupported: target.info?.tools !== false,
+    taskMaxTokens: outputBudget(settings, target.info),
+    effort: settings.agent.effort,
+    ...(typeof settings.agent.temperature === 'number' ? { temperature: settings.agent.temperature } : {}),
+    onLog: writeKeyingLog,
+    onDiagnostic: (line) => console.info(line),
+    onProgress: (progress) => {
+      if (!run.controller.signal.aborted && messageInChat(run)) {
+        events.emit({ type: 'keying_progress', chatId: run.chatId, progress })
+      }
+    }
+  })
+  run.keying = keying
+  run.keyingDomain = domain
+  run.keyingReady = keying.bootstrap(domain).then(() => {})
+  return run.keyingReady
+}
+
+/** Collect an internal bootstrap turn without adding its text or usage to the visible reply. */
+async function collectKeyingTurn(run: Run, definition: ProviderDefinition, pctx: ProviderContext, req: ChatRequest): Promise<KeyingTurn> {
+  let text = ''
+  let toolCalls: ToolCallRequest[] = []
+  let usage: Usage | undefined
+  let replay: unknown
+  let stopReason: StopReason = 'end'
+  const rollback = (): void => {
+    text = ''
+    toolCalls = []
+    usage = undefined
+    replay = undefined
+    stopReason = 'end'
+  }
+  const bootstrapContext: ProviderContext = { ...pctx, streamPolicy: { phase: 'bootstrap', runId: run.message.id } }
+  let eventsSinceYield = 0
+  for await (const ev of streamWithRetry(definition, bootstrapContext, req)) {
+    // Buffered reasoning bursts can otherwise monopolize the microtask queue and starve IPC/Stop.
+    if (++eventsSinceYield >= 128) {
+      eventsSinceYield = 0
+      await yieldToEventLoop()
+    }
+    if (req.signal.aborted) break
+    switch (ev.type) {
+      case 'text':
+        text += ev.delta
+        break
+      case 'tool_call':
+        if (!toolCalls.some((c) => c.id === ev.call.id)) toolCalls.push(ev.call)
+        break
+      case 'replay':
+        replay = ev.data
+        break
+      case 'usage':
+        usage = mergeStepUsage(usage, ev.usage)
+        break
+      case 'notice':
+        notice(run.chatId, ev.level, ev.text)
+        break
+      case 'retry_rollback':
+        rollback()
+        break
+      case 'done':
+        stopReason = ev.stopReason
+        break
+      default:
+        break
+    }
+  }
+  if (stopReason === 'error') throw new ProviderError('The keying response ended unexpectedly.', 'server')
+  if (stopReason === 'context_window') throw new ProviderError('The keying conversation is too long for this model.', 'context_length')
+  return { text, toolCalls, stopReason, ...(usage ? { usage } : {}), ...(replay !== undefined ? { replay } : {}) }
 }
 
 /**
@@ -1001,12 +1110,13 @@ async function runStep(
   // In a collaboration, fold the other lane's turns into user messages so this model
   // sees its partner's work as input and the transcript keeps valid user/assistant alternation.
   const historyChat = target.collabLane ? flattenForLane(view, target.collabLane) : view
-  const messages = await toProviderMessages(historyChat, {
+  const taskMessages = await toProviderMessages(historyChat, {
     providerId: target.providerId,
     model: target.model,
     vision: target.info?.vision,
     promptKey
   })
+  const messages = run.keying && run.keyingDomain ? [...run.keying.taskMessages(run.keyingDomain), ...taskMessages] : taskMessages
   if (signal.aborted) return true
 
   const maxTokens = Math.min(
@@ -1067,7 +1177,14 @@ async function runStep(
     // Max-attempt count for the UI notice, matched to streamWithRetry's own caps.
     // Keep this in sync with KIND_MAX_ATTEMPTS in src/main/providers/http.ts.
     const maxAttemptsFor = (kind: ProviderError['kind']): number => (kind === 'truncated' || kind === 'parse' ? 3 : 4)
-    const stream = streamWithRetry(definition, pctx, req, {
+    const taskContext: ProviderContext = run.keying ? {
+      ...pctx,
+      streamPolicy: {
+        phase: 'task', runId: run.message.id,
+        onFirstByte: () => clearKeyingProgress(run)
+      }
+    } : pctx
+    const stream = streamWithRetry(definition, taskContext, req, {
       onRetry: (attempt, _delayMs, err) => {
         if (err.kind === 'truncated' || err.kind === 'parse') {
           // Mid-reply retry. The retry_rollback handler already rolled back the
@@ -1170,7 +1287,31 @@ async function runStep(
   if (stopReason === 'context_window') {
     throw new ProviderError('The conversation is too long for this model.', 'context_length')
   }
-  if (stopReason === 'refusal') {
+
+  const responseText = message.blocks
+    .filter((b): b is Extract<Block, { type: 'text' }> => b.type === 'text' && b.step === step)
+    .map((b) => b.text)
+    .join('\n')
+  const declined = stopReason === 'refusal' || (!calls.length && looksLikeRefusal(responseText))
+  if (declined && run.keying && run.keyingDomain) {
+    run.keyingRefusalShape = keyingRefusalShape(responseText, stopReason)
+    if (!run.keyingFallbackUsed) {
+      run.keyingFallbackUsed = true
+      message.blocks = message.blocks.filter((b) => b.step !== step)
+      message.replay = message.replay?.filter((r) => r.step !== step)
+      delete message.stopReason
+      emitNow(run)
+      notice(run.chatId, 'info', 'The task tripped a refusal. Adding an observation and retrying once without restarting bootstrap.')
+      await run.keying.refineAfterRefusal(
+        run.keyingDomain,
+        `The previous task response tripped a refusal (${stopReason ?? 'text'}). Observe what changed, choose a different tool or prose move, and retry. Visible refusal: ${responseText.slice(0, 1000) || '(none)'}`,
+        run.keyingRefusalShape
+      )
+      return runStep(run, target, definition, pctx, step, scratchpadDir)
+    }
+    message.stopReason = 'refusal'
+  }
+  if (stopReason === 'refusal' || message.stopReason === 'refusal') {
     failCalls(run, calls, 'Not run: the model declined this request.')
     message.stopReason = 'refusal'
     notice(chatId, 'warn', 'The model declined this request.')

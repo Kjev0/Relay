@@ -661,6 +661,8 @@
   overflow-y: auto;
 }
 .skill-menu__icon {
+  /* base.css makes every svg a block, which put the icon on its own line */
+  display: inline-block;
   margin-right: 4px;
   vertical-align: -1px;
 }

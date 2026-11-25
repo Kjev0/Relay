@@ -7,6 +7,8 @@ export interface SlashItem {
   description: string
   /** Set on a plugin row: picking it opens the plugin's skills instead of inserting a skill. */
   plugin?: boolean
+  /** Set on a built-in command (/timer, /partner): handled by the composer, not sent as a skill. */
+  command?: boolean
 }
 
 /**

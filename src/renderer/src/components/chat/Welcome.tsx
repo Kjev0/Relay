@@ -24,7 +24,7 @@ function sentence(folderCount: number, mode: PermissionMode, hasProvider: boolea
 }
 
 /** The composer owns the model menu; it can claim this event and open it, otherwise Settings opens. */
-export const OPEN_MODEL_MENU_EVENT = 'prism:open-model-menu'
+export const OPEN_MODEL_MENU_EVENT = 'relay:open-model-menu'
 
 function chooseModel(): void {
   const claimed = !window.dispatchEvent(new CustomEvent(OPEN_MODEL_MENU_EVENT, { cancelable: true }))

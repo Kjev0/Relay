@@ -54,7 +54,7 @@ It is built with Electron, React and TypeScript. The agent loop, tools and provi
 
 **Scratchpad.** Each chat has its own folder where the AI keeps notes and plans and where long command logs are saved. The right panel shows the task list, the workflow and the files, which you can open, edit and save.
 
-**Skills.** A skill is a folder with a `SKILL.md` (front matter with `name` and `description`, then instructions) plus any files it needs, the same format Claude Code uses. The AI sees each skill's name and description and loads it with `use_skill` when a task matches. Sources: your skills in the data folder, project skills in `.prism/skills/` or `.claude/skills/` of a chat folder, and Claude Code's `~/.claude/skills`.
+**Skills.** A skill is a folder with a `SKILL.md` (front matter with `name` and `description`, then instructions) plus any files it needs, the same format Claude Code uses. The AI sees each skill's name and description and loads it with `use_skill` when a task matches. Sources: your skills in the data folder, project skills in `.relay/skills/` or `.claude/skills/` of a chat folder, and Claude Code's `~/.claude/skills`.
 
 **Providers.** Presets for Anthropic, OpenAI, Google Gemini, Ollama, LM Studio, OpenRouter, Groq, DeepSeek, Kimi Code, Mistral, xAI, Together AI, Fireworks AI and Azure OpenAI, or any custom server. API keys are encrypted with the operating system's key store and never reach the window. Kimi Code can reuse your local Kimi CLI login.
 
@@ -85,7 +85,7 @@ npm run dev
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Starts the app with hot reload. |
-| `npm run dev:test` | Same, but the window opens on the largest non-primary monitor and its position is not saved. `PRISM_DISPLAY=<n>` or `--prism-display=<n>` picks a display by index. |
+| `npm run dev:test` | Same, but the window opens on the largest non-primary monitor and its position is not saved. `RELAY_DISPLAY=<n>` or `--relay-display=<n>` picks a display by index. |
 | `npm run web` | The interface alone in a browser at http://localhost:5199, backed by an in-memory mock. No model is called and no files change. |
 | `npm run build` | Compiles everything into `out/`. |
 | `npm run preview` | Runs the built app from `out/`. |
@@ -108,7 +108,7 @@ OAuth tokens and CLI-saved Kimi Code keys stay in the main process; they are not
 
 To use a [Kimi Code API key](https://www.kimi.com/code/console) instead, turn **Use Kimi credentials** off and enter the key. Kimi Code credentials are separate from Moonshot's pay-as-you-go API keys. Local login tokens are sent only to the two official coding endpoints, with redirects disabled and Relay's own client identity.
 
-Model IDs and effort behavior follow the [Kimi Code model documentation](https://www.kimi.com/code/docs/en/kimi-code/models.html). Fetch models to get your account's actual context limits; Relay does not assume every membership has a million-token window. K3.1 Pro requires reasoning, while `kimi-for-coding-highspeed` has fixed thinking effort.
+Model IDs and effort behavior follow the [Kimi Code model documentation](https://www.kimi.com/code/docs/en/kimi-code/models.html). Fetch models to get your account's actual context limits; Relay does not assume every membership has a million-token window. K3.1 Pro always reasons (an effort of None uses its default), while `kimi-for-coding-highspeed` has fixed thinking effort.
 
 ## Terminal version
 
@@ -126,8 +126,6 @@ It uses the same providers, keys, settings, instructions and chats as the app, s
 - macOS: `~/Library/Application Support/Relay`
 - Linux: `~/.config/Relay`
 
-Installs from before the app was renamed keep using their existing `Prism` folder (for example `%APPDATA%\Prism`), so chats, keys and settings carry over.
-
 | Path | Contents |
 | --- | --- |
 | `settings.json` | Appearance, agent settings, default model and folders |
@@ -142,7 +140,7 @@ Installs from before the app was renamed keep using their existing `Prism` folde
 | `attachments/<chat id>/` | Copies of files attached to a chat |
 | `scratchpads/<chat id>/` | The AI's scratchpad for a chat |
 
-API keys can also come from environment variables named `PRISM_KEY_<PROVIDER_ID>`.
+API keys can also come from environment variables named `RELAY_KEY_<PROVIDER_ID>`.
 
 ## Keyboard shortcuts
 
@@ -168,7 +166,7 @@ src/main/        Electron main process
   providers/     one adapter per wire protocol, presets, encrypted keys, SSE parser
   tools/         one file per tool, plus the path sandbox
 src/cli/         the terminal version (runs src/main under plain Node)
-src/preload/     the bridge exposed to the page as window.prism
+src/preload/     the bridge exposed to the page as window.relay
 src/renderer/    the React interface (store/app.ts holds the state)
 scripts/         CLI bundler
 tests/           parser tests

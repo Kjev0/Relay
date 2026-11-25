@@ -2,13 +2,13 @@ import { screen, type Rectangle } from 'electron'
 
 // Optional display targeting, used for test runs so the app doesn't open on
 // the main monitor (`npm run dev:test`):
-//   --prism-display=secondary  or  PRISM_DISPLAY=secondary   largest non-primary display
-//   --prism-display=<n>        or  PRISM_DISPLAY=<n>         display by index in screen.getAllDisplays()
+//   --relay-display=secondary  or  RELAY_DISPLAY=secondary   largest non-primary display
+//   --relay-display=<n>        or  RELAY_DISPLAY=<n>         display by index in screen.getAllDisplays()
 // When unset, the window opens on the primary display (or its saved bounds).
 // Not --display: Chromium on Linux reads that as the X11 display to connect to.
 
 function requestedDisplay(): string | undefined {
-  const prefixes = ['--prism-display=']
+  const prefixes = ['--relay-display=']
   // the old spelling still works where Chromium does not claim it
   if (process.platform !== 'linux') prefixes.push('--display=')
   let value: string | undefined
@@ -19,7 +19,7 @@ function requestedDisplay(): string | undefined {
       break
     }
   }
-  return (value ?? process.env.PRISM_DISPLAY)?.trim().toLowerCase() || undefined
+  return (value ?? process.env.RELAY_DISPLAY)?.trim().toLowerCase() || undefined
 }
 
 export function targetWorkArea(): Rectangle | null {

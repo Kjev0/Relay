@@ -10,6 +10,7 @@ import { declined } from '../../lib/decline'
 import { useApp } from '../../store/app'
 import { Button, IconButton, Spinner, cx } from '../ui'
 import { Markdown } from './Markdown'
+import { KeyingProgress } from './KeyingProgress'
 import { ToolCard } from './ToolCard'
 import type { ToolBlock } from './toolMeta'
 import { useCopy } from './useCopy'
@@ -195,6 +196,7 @@ export interface AssistantMessageProps {
 
 export const AssistantMessage = memo(function AssistantMessage({ message, folders, isLast, afterFirstPrompt, busy }: AssistantMessageProps) {
   const streaming = message.status === 'streaming'
+  const keying = useApp((s) => s.keyingProgress[message.id])
   const groups = useMemo(() => groupBlocks(message.blocks), [message.blocks])
   const last = message.blocks[message.blocks.length - 1]
   // the model is between steps (nothing visible is moving): show a lone caret so the turn never looks stuck
@@ -219,7 +221,7 @@ export const AssistantMessage = memo(function AssistantMessage({ message, folder
           </div>
         )
       })}
-      {idle && <WorkingPlaceholder />}
+      {streaming && keying ? <KeyingProgress progress={keying} /> : idle && <WorkingPlaceholder />}
       {message.status === 'error' && <ErrorPanel error={message.error} canRetry={isLast} busy={busy} />}
       <StopNote message={message} />
       {isLast && ((afterFirstPrompt && declined(message)) || hitLimit(message)) && (

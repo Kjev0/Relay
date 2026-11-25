@@ -26,7 +26,7 @@ export interface Hotkey {
 }
 
 export const isMac = (): boolean =>
-  (window.prism?.platform ?? (navigator.platform.toLowerCase().includes('mac') ? 'darwin' : 'other')) === 'darwin'
+  (window.relay?.platform ?? (navigator.platform.toLowerCase().includes('mac') ? 'darwin' : 'other')) === 'darwin'
 
 interface ParsedCombo {
   key: string

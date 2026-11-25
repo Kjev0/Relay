@@ -13,7 +13,6 @@
 // model-prompts.json and the chat store.
 
 import { EventEmitter } from 'node:events'
-import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 
@@ -27,8 +26,7 @@ function appDataDir(): string {
 
 const home = os.homedir()
 const appData = appDataDir()
-// Same rule as src/main/index.ts: installs from before the rename keep their Prism folder.
-const APP_NAME = fs.existsSync(path.join(appData, 'Prism')) ? 'Prism' : 'Relay'
+const APP_NAME = 'Relay'
 
 const PATHS: Record<string, string> = {
   home,
@@ -69,7 +67,7 @@ class HeadlessApp extends EventEmitter {
   }
 
   getVersion(): string {
-    return typeof __PRISM_VERSION__ === 'string' ? __PRISM_VERSION__ : '0.0.0'
+    return typeof __RELAY_VERSION__ === 'string' ? __RELAY_VERSION__ : '0.0.0'
   }
 
   setName(_name: string): void {}

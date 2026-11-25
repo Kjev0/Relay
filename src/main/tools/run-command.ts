@@ -56,7 +56,7 @@ const PS_PRELUDE =
 
 // PowerShell -Command does not pass a native program's exit code through, so
 // the script reports the last statement's status itself.
-const PS_EPILOGUE = '\n$__prismOk=$?; if (-not $__prismOk) { if ($LASTEXITCODE) { exit $LASTEXITCODE } else { exit 1 } }'
+const PS_EPILOGUE = '\n$__relayOk=$?; if (-not $__relayOk) { if ($LASTEXITCODE) { exit $LASTEXITCODE } else { exit 1 } }'
 
 async function powershellExe(): Promise<string> {
   return (await findOnPath('pwsh.exe')) ?? 'powershell.exe'

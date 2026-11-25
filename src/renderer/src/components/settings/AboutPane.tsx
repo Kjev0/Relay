@@ -12,8 +12,7 @@ export const APP_VERSION = '0.1.0'
 function dataFolder(platform: WindowState['platform']): string {
   if (platform === 'darwin') return '~/Library/Application Support/Relay'
   if (platform === 'linux') return '~/.config/Relay'
-  // installs from before the rename keep using the old folder (main/index.ts)
-  return '%APPDATA%\\Relay (or %APPDATA%\\Prism if you used it before the rename)'
+  return '%APPDATA%\\Relay'
 }
 
 const FILES: { name: string; what: string }[] = [

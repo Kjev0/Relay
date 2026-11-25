@@ -28,7 +28,7 @@ await build({
   // Electron is replaced wholesale; node builtins stay external.
   external: ['electron'],
   alias: { electron: join(root, 'src', 'cli', 'electron-shim.ts') },
-  define: { __PRISM_VERSION__: JSON.stringify(pkg.version) },
+  define: { __RELAY_VERSION__: JSON.stringify(pkg.version) },
   resolveExtensions: ['.ts', '.js', '.json'],
   // the bundler resolves the @shared alias from tsconfig by hand
   plugins: [

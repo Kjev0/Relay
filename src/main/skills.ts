@@ -15,7 +15,7 @@ import { Emitter } from './util/emitter'
 //   personal  <userData>/skills/<name>/          created and edited in Relay
 //   claude    ~/.claude/skills/<name>/            Claude Code's personal skills (a setting)
 //             <plugin>/skills/<name>/             skills of Claude Code plugins that are installed and on (same setting)
-//   project   <folder>/.prism/skills/<name>/ and <folder>/.claude/skills/<name>/
+//   project   <folder>/.relay/skills/<name>/ and <folder>/.claude/skills/<name>/
 //             for each workspace folder of a chat
 // The model only sees each enabled skill's name and description, and loads the
 // full instructions with the use_skill tool when a task matches. That keeps
@@ -132,7 +132,7 @@ async function claudePluginRoots(): Promise<{ dir: string; plugin: string }[]> {
 }
 
 function projectRoots(folder: string): string[] {
-  return [path.join(folder, '.prism', 'skills'), path.join(folder, '.claude', 'skills')]
+  return [path.join(folder, '.relay', 'skills'), path.join(folder, '.claude', 'skills')]
 }
 
 function idFor(source: SkillSource, name: string, dir: string): string {

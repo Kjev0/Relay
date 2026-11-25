@@ -7,7 +7,7 @@
   "private": true,
   "scripts": {
     "dev": "electron-vite dev",
-    "dev:test": "electron-vite dev -- --prism-display=secondary",
+    "dev:test": "electron-vite dev -- --relay-display=secondary",
     "build": "electron-vite build",
     "preview": "electron-vite preview",
     "web": "vite --config vite.web.config.ts",
@@ -16,14 +16,16 @@
     "typecheck": "npm run typecheck:node && npm run typecheck:web",
     "test:parser": "node --experimental-strip-types --no-warnings tests/parseSSE.test.ts",
     "test:providers": "node scripts/test-providers.mjs",
+    "test:keying": "node scripts/test-keying.mjs",
     "build:cli": "node scripts/build-cli.mjs",
     "cli": "node scripts/build-cli.mjs && node out/cli/relay.js",
     "dist:win": "electron-vite build && electron-builder --win",
     "dist:linux": "electron-vite build && electron-builder --linux",
-    "dist:mac": "electron-vite build && electron-builder --mac"
+    "dist:mac": "electron-vite build && electron-builder --mac",
+    "test:timer": "node --experimental-strip-types --no-warnings tests/timer.test.ts"
   },
   "build": {
-    "appId": "dev.prism.ide",
+    "appId": "dev.relay.ide",
     "productName": "Relay",
     "directories": {
       "output": "release"
@@ -40,7 +42,7 @@
         "tar.gz"
       ],
       "category": "Development",
-      "maintainer": "dev.prism.ide",
+      "maintainer": "dev.relay.ide",
       "desktop": {
         "entry": {
           "Name": "Relay",

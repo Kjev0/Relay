@@ -78,7 +78,7 @@ export async function generateTitle(
 	}
 	let collected = ''
 	try {
-		for await (const ev of definition.stream(ctx, req)) {
+		for await (const ev of definition.stream({ ...ctx, streamPolicy: { phase: 'title', runId: chatId } }, req)) {
 			if (ev.type === 'text') {
 				collected += ev.delta
 				if (collected.length > TITLE_MAX * 4) break

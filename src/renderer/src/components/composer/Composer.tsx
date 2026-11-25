@@ -37,6 +37,7 @@ import { PartnerModelPicker } from './PartnerModelPicker'
 import { ModePicker } from './ModePicker'
 import { QueuedChips } from './QueuedChips'
 import { SkillMenu, invokedSkills, slashMatch, useSkills } from './SkillMenu'
+import { formatSendAt, isTimerCommand, parseTimer } from './timer'
 import { AutoContinueButton } from './AutoContinueButton'
 import { UltracodeButton } from './UltracodeButton'
 import { addIncoming, collectDrop, collectPaste, dragHasFiles } from './files'
@@ -141,6 +142,25 @@ export function Composer() {
     if (/^\/btw(?=\s|$)/.test(trimmed)) {
       s.setDraftText('')
       void s.startAside(trimmed.slice(4).trim())
+      return
+    }
+    // /timer <when> <text>: hold the text (and attachments) in the queue until then
+    if (isTimerCommand(trimmed)) {
+      const t = parseTimer(trimmed)
+      if ('error' in t) {
+        s.pushNotice({ level: 'warn', text: t.error })
+        return
+      }
+      if (!t.text && draft.attachments.length === 0) {
+        s.pushNotice({ level: 'warn', text: 'Add the prompt after the time, e.g. /timer 3 hours run the tests.' })
+        return
+      }
+      s.setDraftText(t.text)
+      const later = invokedSkills(t.text, skills)
+      void s.send({ sendAt: t.sendAt, ...(later.length ? { skills: later } : {}) }).then(() => {
+        const set = Object.values(useApp.getState().queued).some((list) => list.some((q) => q.sendAt === t.sendAt))
+        if (set) useApp.getState().pushNotice({ level: 'info', text: `Timer set: sends at ${formatSendAt(t.sendAt)}.` })
+      })
       return
     }
     // /partner <model> <text>: send the text to just one of the chat's two models.

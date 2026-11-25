@@ -40,7 +40,7 @@ const GROUPS: { source: SkillSource; title: string; empty: string }[] = [
   {
     source: 'project',
     title: 'This chat\'s project skills',
-    empty: 'None in the open chat\'s folders. Relay looks in .prism/skills and .claude/skills inside each folder.'
+    empty: 'None in the open chat\'s folders. Relay looks in .relay/skills and .claude/skills inside each folder.'
   },
   {
     source: 'claude',

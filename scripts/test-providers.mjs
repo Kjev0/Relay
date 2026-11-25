@@ -17,7 +17,7 @@ try {
     format: 'cjs',
     tsconfig: join(root, 'tsconfig.node.json'),
     alias: { electron: join(root, 'src', 'cli', 'electron-shim.ts') },
-    define: { __PRISM_VERSION__: JSON.stringify('test') }
+    define: { __RELAY_VERSION__: JSON.stringify('test') }
   })
   const result = spawnSync(process.execPath, ['--test', outfile], {
     stdio: 'inherit',

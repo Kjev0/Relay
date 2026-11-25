@@ -360,6 +360,8 @@ export function describeProviderError(err: unknown): string {
 
 const CLOUD_TIMEOUTS = { firstByteMs: 300_000, idleMs: 180_000 }
 const LOCAL_TIMEOUTS = { firstByteMs: 600_000, idleMs: 300_000 }
+const BOOTSTRAP_TURN_MS = 60_000
+const TASK_IDLE_MS = 30_000
 
 /** Loopback, LAN and VPN hosts get longer timeouts (cold model loads on home servers). */
 export function isLocalUrl(url: string): boolean {
@@ -395,22 +397,37 @@ export function isLocalUrl(url: string): boolean {
  * received chunk through `arm`, so an actively streaming long tool call (even
  * one that runs for an hour) will never be cut off as long as new chunks keep
  * arriving at least once per `ms`. The timeout only fires when the connection
- * stays silent for `ms` straight.
+ * stays silent for `ms` straight. Bootstrap calls additionally retain a 60s
+ * turn deadline; rearming their idle timer cannot extend it.
  *
  * On fire, the watchdog aborts with a loud log line (host, elapsed time since
  * the stream opened, bytes received) and a ProviderError kind:'timeout' so the
  * caller can distinguish "the watchdog pulled the plug" from "the provider
  * closed the socket" even in a bug report.
  */
-function watchdog(parent: AbortSignal, label: { host: string }) {
+function watchdog(parent: AbortSignal, label: { host: string }, policy?: ProviderContext['streamPolicy']) {
   const ctrl = new AbortController()
   let timer: ReturnType<typeof setTimeout> | undefined
   const startedAt = Date.now()
   let bytes = 0
   let lastActivityAt = startedAt
+  let abortCause: string | undefined
+  const log = policy?.log ?? ((line: string) => console.info(line))
+  const onParentAbort = (): void => {
+    abortCause = parent.reason?.cause === 'timeout-probe' ? 'timeout-probe'
+      : parent.reason?.cause === 'stale-bootstrap' ? 'stale-bootstrap'
+      : parent.reason?.cause === 'run-invalidated' ? 'run-invalidated' : 'user'
+    if (policy) log(`[${policy.phase}] ABORT cause=${abortCause} run=${policy.runId}`)
+  }
+  parent.addEventListener('abort', onParentAbort, { once: true })
+  if (parent.aborted) onParentAbort()
   const arm = (ms: number): void => {
     if (timer) clearTimeout(timer)
+    // Only bootstrap has a wall-clock deadline. Task timers reset on raw bytes, including pings.
+    const remaining = policy?.phase === 'bootstrap' ? BOOTSTRAP_TURN_MS - (Date.now() - startedAt) : ms
     timer = setTimeout(() => {
+      abortCause = policy?.phase === 'bootstrap' ? 'timeout-bootstrap' : 'timeout-idle'
+      if (policy) log(`[${policy.phase}] ABORT cause=${abortCause} run=${policy.runId}`)
       const idleFor = Date.now() - lastActivityAt
       const totalMs = Date.now() - startedAt
       // eslint-disable-next-line no-console -- surface that WE pulled the plug, not the provider
@@ -420,13 +437,19 @@ function watchdog(parent: AbortSignal, label: { host: string }) {
       )
       ctrl.abort(
         new ProviderError(
-          `No data from ${label.host} for ${Math.round(ms / 1000)} s (watchdog, ${bytes} bytes in ${Math.round(totalMs / 1000)}s).`,
+          policy?.phase === 'bootstrap'
+            ? `Bootstrap turn exceeded ${BOOTSTRAP_TURN_MS / 1000} s (${bytes} bytes).`
+            : `No data from ${label.host} for ${Math.round(ms / 1000)} s (watchdog, ${bytes} bytes in ${Math.round(totalMs / 1000)}s).`,
           'timeout'
         )
       )
-    }, ms)
+    }, Math.max(1, Math.min(ms, remaining)))
   }
   const activity = (n: number): void => {
+    if (bytes === 0 && n > 0 && policy) {
+      log(`[${policy.phase}] FIRST_BYTE run=${policy.runId} elapsed_ms=${Date.now() - startedAt}`)
+      policy.onFirstByte?.()
+    }
     lastActivityAt = Date.now()
     bytes += n
   }
@@ -435,8 +458,13 @@ function watchdog(parent: AbortSignal, label: { host: string }) {
     arm,
     activity,
     stats: () => ({ bytes, startedAt, elapsedMs: Date.now() - startedAt }),
+    reportAbort: (): void => {
+      // Some providers cancel without aborting our signal; do not mislabel those as a user stop.
+      if (policy && !abortCause) log(`[${policy.phase}] ABORT cause=provider run=${policy.runId}`)
+    },
     dispose: (): void => {
       if (timer) clearTimeout(timer)
+      parent.removeEventListener('abort', onParentAbort)
     }
   }
 }
@@ -483,11 +511,17 @@ async function* withWatchdog<T>(
   accept: string,
   parse: (body: ReadableStream<Uint8Array>, opts: ParseOptions) => AsyncGenerator<T>
 ): AsyncGenerator<T> {
-  const defaults = isLocalUrl(o.url) ? LOCAL_TIMEOUTS : CLOUD_TIMEOUTS
-  const idle = o.idleMs ?? defaults.idleMs
+  const policy = ctx.streamPolicy
+  const defaults = policy?.phase === 'bootstrap' ? { firstByteMs: BOOTSTRAP_TURN_MS, idleMs: BOOTSTRAP_TURN_MS }
+    : policy?.phase === 'task' ? { firstByteMs: TASK_IDLE_MS, idleMs: TASK_IDLE_MS }
+    : isLocalUrl(o.url) ? LOCAL_TIMEOUTS : CLOUD_TIMEOUTS
+  const log = policy?.log ?? ((line: string) => console.info(line))
+  if (policy) log(`[${policy.phase}] START run=${policy.runId} timeout_policy=${policy.phase === 'bootstrap' ? 'turn-60s' : 'stream-idle'}`)
+  const idle = policy?.phase === 'task' ? defaults.idleMs : o.idleMs ?? defaults.idleMs
   const host = hostOf(o.url)
-  const wd = watchdog(o.signal, { host })
+  const wd = watchdog(o.signal, { host }, policy)
   wd.arm(o.firstByteMs ?? defaults.firstByteMs)
+  let failed = false
   try {
     const body = await openStream(ctx, o, accept, wd.signal)
     // every chunk (pings and ':' comments included) re-arms the idle timer
@@ -499,16 +533,22 @@ async function* withWatchdog<T>(
     })
     // Clean end-of-stream: body ended on its own, no timeout fired.
   } catch (e) {
+    failed = true
     const { bytes, elapsedMs } = wd.stats()
     const err = toProviderError(e, wd.signal, o.url)
+    if (err.kind === 'aborted') wd.reportAbort()
     // eslint-disable-next-line no-console -- one-line audit trail for every stream failure
     console.warn(
       `[stream:fail] ${host} kind=${err.kind} bytes=${bytes} elapsed=${Math.round(elapsedMs / 1000)}s ` +
-        `signalAborted=${o.signal.aborted} msg=${JSON.stringify(err.message)}`
+        `signalAborted=${o.signal.aborted}${policy ? ` phase=${policy.phase} run=${policy.runId}` : ''} msg=${JSON.stringify(err.message)}`
     )
     throw o.signal.aborted ? abortedError() : err
   } finally {
     wd.dispose()
+    if (policy && !failed && !wd.signal.aborted) {
+      const { bytes, elapsedMs } = wd.stats()
+      log(`[${policy.phase}] DONE run=${policy.runId} bytes=${bytes} elapsed_ms=${elapsedMs}`)
+    }
   }
 }
 

@@ -305,6 +305,14 @@ export function AgentPane() {
         </Field>
       </Section>
 
+      <Section
+        title="Extreme Classifier Bypass"
+        description="Now a per-model option. Enable the keying loop and set its domain only for the provider/model pairs you choose."
+      >
+        <Button onClick={() => useApp.getState().openModelPrompts()}>Configure per model</Button>
+        <Note>The former global switch no longer enables keying for all models. Select a model in Specific models and save its settings.</Note>
+      </Section>
+
       <Section title="Tools">
         <Field label="Shell" description="Used when the AI runs a command." htmlFor={ids.shell}>
           <Select<Shell>

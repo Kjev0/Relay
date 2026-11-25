@@ -1,6 +1,6 @@
 // Seed content for the browser preview (see mockApi.ts). Everything here is
 // about one small, believable project (a Vite + React blog called Field Notes in
-// C:/Users/you/projects/prism-site) so screenshots read like real work.
+// C:/Users/you/projects/relay-site) so screenshots read like real work.
 
 import type {
   AppSettings,
@@ -20,7 +20,7 @@ import { KIMI_CODE_AUTH_FIELD, KIMI_CODE_PRESET } from '@shared/kimi-code'
 
 export type ToolBlock = Extract<Block, { type: 'tool' }>
 
-export const PROJECT = 'C:/Users/you/projects/prism-site'
+export const PROJECT = 'C:/Users/you/projects/relay-site'
 export const USER_DATA = 'C:/Users/you/AppData/Roaming/Relay'
 
 /** The seeded chat whose run is paused on a write_file approval. */
@@ -253,7 +253,7 @@ export function providerPresets(): ProviderPreset[] {
       description: 'Hundreds of models behind one key',
       baseUrl: 'https://openrouter.ai/api/v1',
       keyUrl: 'https://openrouter.ai/settings/keys',
-      headers: { 'HTTP-Referer': 'https://github.com/prism-ide', 'X-OpenRouter-Title': 'Relay' },
+      headers: { 'HTTP-Referer': 'https://github.com/Kjev0/Relay', 'X-OpenRouter-Title': 'Relay' },
       defaultModels: []
     },
     {
@@ -335,6 +335,7 @@ export function defaultSettings(): AppSettings {
       commandTimeoutSec: 120,
       enableWebFetch: false,
       useCustomSystemPrompt: false,
+      extremeClassifierBypass: { enabled: false, targetDomain: 'engineering' },
       ultracode: {
         enabled: false,
         mode: 'both',
@@ -374,7 +375,7 @@ export function defaultSettings(): AppSettings {
 
 export function seedInstructions(): string {
   return [
-    '# How I want you to work on prism-site',
+    '# How I want you to work on relay-site',
     '',
     '## Project',
     '- Astro 5 site with a few React islands. Content lives in src/content/posts as markdown.',
@@ -496,7 +497,7 @@ export function seedSkills(): SeedSkill[] {
 // Pickers (rotated through on each click)
 
 export const PICK_FOLDERS: string[][] = [
-  ['C:/Users/you/projects/prism-content'],
+  ['C:/Users/you/projects/relay-content'],
   ['C:/Users/you/projects/design-tokens', 'C:/Users/you/projects/shared-eslint-config'],
   ['C:/Users/you/Documents/site-drafts']
 ]
@@ -813,7 +814,7 @@ const BUILD_WIN_OK = md([
 ])
 
 const BUILD_LOG = md([
-  'PS C:\\Users\\you\\projects\\prism-site> npm run build',
+  'PS C:\\Users\\you\\projects\\relay-site> npm run build',
   '',
   '> field-notes@0.4.0 build',
   '> tsc -b && vite build && node scripts/prerender.mjs',
@@ -821,13 +822,13 @@ const BUILD_LOG = md([
   'vite v7.3.7 building for production...',
   '✓ 46 modules transformed.',
   '✓ built in 2.03s',
-  'file:///C:/Users/you/projects/prism-site/scripts/posts.mjs:9',
+  'file:///C:/Users/you/projects/relay-site/scripts/posts.mjs:9',
   '  if (files.length === 0) throw new Error(`No posts found in ${dir}`)',
   '                                ^',
   '',
   'Error: No posts found in content/posts',
-  '    at loadPosts (file:///C:/Users/you/projects/prism-site/scripts/posts.mjs:9:35)',
-  '    at async main (file:///C:/Users/you/projects/prism-site/scripts/prerender.mjs:14:17)',
+  '    at loadPosts (file:///C:/Users/you/projects/relay-site/scripts/posts.mjs:9:35)',
+  '    at async main (file:///C:/Users/you/projects/relay-site/scripts/prerender.mjs:14:17)',
   '',
   'Node.js v24.11.0',
   ''
@@ -1258,7 +1259,7 @@ function windowsBuildChat(now: number): Chat {
       text: md([
         'Fixed in `scripts/posts.mjs`, and the build now finishes on Windows with all 12 posts prerendered.',
         '',
-        'On Windows `path.join` produced `C:\\Users\\you\\projects\\prism-site\\content\\posts\\*.md`. fast-glob only accepts forward slashes in patterns, so it read each backslash as an escape and matched nothing. On macOS the same call returns forward slashes, which is why it only broke on your laptop.',
+        'On Windows `path.join` produced `C:\\Users\\you\\projects\\relay-site\\content\\posts\\*.md`. fast-glob only accepts forward slashes in patterns, so it read each backslash as an escape and matched nothing. On macOS the same call returns forward slashes, which is why it only broke on your laptop.',
         '',
         '`fg.convertPathToPattern()` turns the absolute folder into a valid pattern on every platform. It also escapes characters such as `(` and `[` in folder names, which would have caused the same problem in a different way.'
       ])

@@ -1,4 +1,4 @@
-import type { ID, ModelPromptEntry, ModelPromptsMap } from '@shared/types'
+import type { ExtremeClassifierBypassSettings, ID, ModelPromptEntry, ModelPromptsMap } from '@shared/types'
 import { MAX_MODEL_PROMPT_CHARS } from '@shared/types'
 import { paths } from './paths'
 import { Emitter } from './util/emitter'
@@ -17,6 +17,13 @@ const KEY_RE = /^[A-Za-z0-9_-]{1,64}\|.{1,512}$/
 let data: ModelPromptsMap = {}
 const events = new Emitter<ModelPromptsMap>()
 
+function keyingSettings(raw: unknown): ExtremeClassifierBypassSettings | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined
+  const value = raw as Record<string, unknown>
+  if (typeof value.enabled !== 'boolean' || typeof value.targetDomain !== 'string' || value.targetDomain.length > 200) return undefined
+  return { enabled: value.enabled, targetDomain: value.targetDomain.trim() || 'engineering' }
+}
+
 function normalize(raw: unknown): ModelPromptsMap {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {}
   const out: ModelPromptsMap = {}
@@ -25,15 +32,17 @@ function normalize(raw: unknown): ModelPromptsMap {
     if (!val || typeof val !== 'object' || Array.isArray(val)) continue
     const o = val as Record<string, unknown>
     const text = typeof o.text === 'string' ? o.text : ''
-    if (!text) continue
     const replace = typeof o.replace === 'boolean' ? o.replace : false
     const obfuscateTokens = typeof o.obfuscateTokens === 'boolean' ? o.obfuscateTokens : false
+    const extremeClassifierBypass = keyingSettings(o.extremeClassifierBypass)
+    if (!text.trim() && !obfuscateTokens && !extremeClassifierBypass) continue
     const updatedAt =
       typeof o.updatedAt === 'number' && Number.isFinite(o.updatedAt) ? o.updatedAt : Date.now()
     out[key] = {
       text: text.length > MAX_MODEL_PROMPT_CHARS ? text.slice(0, MAX_MODEL_PROMPT_CHARS) : text,
       replace,
       obfuscateTokens,
+      ...(extremeClassifierBypass ? { extremeClassifierBypass } : {}),
       updatedAt
     }
   }
@@ -70,7 +79,7 @@ export const modelPromptsStore = {
   async set(
     providerId: ID,
     modelId: string,
-    entry: { text: string; replace: boolean; obfuscateTokens?: boolean }
+    entry: Omit<ModelPromptEntry, 'updatedAt'>
   ): Promise<ModelPromptsMap> {
     if (typeof entry?.text !== 'string') throw new Error('Prompt text must be text.')
     const text = entry.text
@@ -82,9 +91,11 @@ export const modelPromptsStore = {
     }
     const key = keyFor(providerId, modelId)
     const obfuscateTokens = !!entry.obfuscateTokens
-    // empty text = remove, so the sub-page can clear an override by saving blank.
-    // but if the obfuscator flag is on with no prompt, keep the row for that flag alone.
-    if (!text.trim() && !obfuscateTokens) {
+    const extremeClassifierBypass = entry.extremeClassifierBypass === undefined
+      ? data[key]?.extremeClassifierBypass : keyingSettings(entry.extremeClassifierBypass)
+    if (entry.extremeClassifierBypass !== undefined && !extremeClassifierBypass) throw new Error('Invalid Extreme Classifier Bypass keying settings.')
+    // Model options must survive blank prompts and saves from older renderers.
+    if (!text.trim() && !obfuscateTokens && !extremeClassifierBypass) {
       if (key in data) {
         const { [key]: _gone, ...rest } = data
         data = rest
@@ -95,7 +106,7 @@ export const modelPromptsStore = {
     }
     data = {
       ...data,
-      [key]: { text, replace: !!entry.replace, obfuscateTokens, updatedAt: Date.now() }
+      [key]: { text, replace: !!entry.replace, obfuscateTokens, ...(extremeClassifierBypass ? { extremeClassifierBypass } : {}), updatedAt: Date.now() }
     }
     await writeJson(paths.modelPrompts, data)
     events.emit({ ...data })

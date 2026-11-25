@@ -14,7 +14,7 @@ export interface SSEMessage {
 export interface SSEParseOptions {
   /** Called for every received chunk with the byte count, including comment-only keep-alives. Feeds the idle watchdog. */
   onActivity?: (bytes: number) => void
-  /** When true, log the byte count and raw text of every chunk. Defaults to the PRISM_SSE_DEBUG=1 env flag. */
+  /** When true, log the byte count and raw text of every chunk. Defaults to the RELAY_SSE_DEBUG=1 env flag. */
   debugChunks?: boolean
 }
 
@@ -86,10 +86,10 @@ export function processSSEEvent(text: string): SSEMessage | undefined {
   return { event: eventName || 'message', data: dataLines.join('\n') }
 }
 
-/** Toggle with PRISM_SSE_DEBUG=1 to log the length and raw text of every network chunk the parser receives. */
+/** Toggle with RELAY_SSE_DEBUG=1 to log the length and raw text of every network chunk the parser receives. */
 const SSE_DEBUG_ENV = (() => {
   try {
-    return typeof process !== 'undefined' && process.env?.PRISM_SSE_DEBUG === '1'
+    return typeof process !== 'undefined' && process.env?.RELAY_SSE_DEBUG === '1'
   } catch {
     return false
   }

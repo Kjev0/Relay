@@ -34,7 +34,7 @@ export interface ResolvedAppearance {
 }
 
 const PALETTES: readonly PaletteId[] = ['nebula', 'lagoon', 'orchid']
-const CACHE_KEY = 'prism.appearance'
+const CACHE_KEY = 'relay.appearance'
 
 export const clampScale = (n: number): number => (Number.isFinite(n) ? Math.min(1.25, Math.max(0.85, n)) : 1)
 const clamp01 = (n: number, fallback: number): number => (Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : fallback)
@@ -123,7 +123,7 @@ export function applyAppearance(r: ResolvedAppearance): void {
  */
 export function applyInitialAppearance(): void {
   const root = document.documentElement
-  const platform = window.prism?.platform ?? 'web'
+  const platform = window.relay?.platform ?? 'web'
   setData(root, 'platform', platform)
   setData(root, 'dpr', String(currentDpr()))
   setData(root, 'focused', 'true')

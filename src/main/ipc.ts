@@ -443,7 +443,13 @@ export function registerIpc(): void {
     const text = str(o.text, 'Prompt text', 4_000_000)
     const replace = typeof o.replace === 'boolean' ? o.replace : false
     const obfuscateTokens = typeof o.obfuscateTokens === 'boolean' ? o.obfuscateTokens : false
-    return modelPromptsStore.set(id(providerId), str(modelId, 'Model id', 256), { text, replace, obfuscateTokens })
+    let extremeClassifierBypass
+    if (o.extremeClassifierBypass !== undefined) {
+      const keying = obj(o.extremeClassifierBypass, 'Extreme Classifier Bypass')
+      if (typeof keying.enabled !== 'boolean') throw new Error('Extreme Classifier Bypass enabled must be a boolean.')
+      extremeClassifierBypass = { enabled: keying.enabled, targetDomain: str(keying.targetDomain, 'Target domain', 200) }
+    }
+    return modelPromptsStore.set(id(providerId), str(modelId, 'Model id', 256), { text, replace, obfuscateTokens, extremeClassifierBypass })
   })
   handle(IPC.modelPromptsRemove, (providerId, modelId) =>
     modelPromptsStore.remove(id(providerId), str(modelId, 'Model id', 256))

@@ -130,9 +130,8 @@ function mistralId(id: string): string {
 function effortFields(q: CompatQuirks, info: ModelInfo | undefined, effort: Effort | undefined): Record<string, unknown> {
   if (effort === undefined || q.effortStyle === 'off') return {}
   if (q.effortStyle === 'kimi') {
-    if (effort === 'none' && /^k3\.1-pro(?:-|$)/.test(info?.id ?? '')) {
-      throw new ProviderError('This Kimi Code model requires reasoning. Choose Low, Medium, High or Max effort.', 'bad_request')
-    }
+    // K3.1 always reasons: omit the field so a global "none" effort uses the server default instead of failing.
+    if (effort === 'none' && /^k3\.1-pro(?:-|$)/.test(info?.id ?? '')) return {}
     if (info?.id === 'kimi-for-coding-highspeed' && effort !== 'none') return {}
     return { reasoning_effort: effort === 'medium' ? 'high' : effort }
   }

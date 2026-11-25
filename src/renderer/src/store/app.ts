@@ -16,6 +16,7 @@ import type {
   CollabLane,
   DeepPartial,
   ID,
+  KeyingProgress,
   ModelInfo,
   PermissionMode,
   ProviderConfig,
@@ -52,6 +53,8 @@ export interface QueuedPrompt {
   attachments: Attachment[]
   skills?: string[]
   queuedAt: number
+  /** /timer: epoch ms before which the prompt is held; cleared when it comes due. */
+  sendAt?: number
 }
 
 export interface ModelChoice {
@@ -70,6 +73,8 @@ interface AppState {
   activeChatId: ID | null
   activeChat: Chat | null
   busy: Record<ID, boolean>
+  /** Keyed by assistant-message/run id so lanes and stale cleanup cannot overwrite each other. */
+  keyingProgress: Record<ID, KeyingProgress & { chatId: ID }>
   /** Chats whose run is paused on a tool call that needs the user's approval. */
   awaiting: Record<ID, boolean>
   drafts: Record<ID | '__new__', Draft>
@@ -107,8 +112,9 @@ interface AppState {
   addAttachmentPaths(paths: string[]): Promise<void>
   addAttachmentData(name: string, mediaType: string, base64: string): Promise<void>
   removeDraftAttachment(id: ID): Promise<void>
-  /** skills: names of skills the user invoked with /name at the start of the message. */
-  send(opts?: { skills?: string[] }): Promise<void>
+  /** skills: names of skills the user invoked with /name at the start of the message.
+   *  sendAt (/timer): hold the draft in the queue until that time. */
+  send(opts?: { skills?: string[]; sendAt?: number }): Promise<void>
   /** Sends a fixed message in the active chat without touching the draft (the "Continue." button). */
   sendText(text: string): Promise<void>
   /** `/partner <model>`: send `text` in the active chat directed at one collaboration lane. */
@@ -251,7 +257,8 @@ export const useApp = create<AppState>((set, get) => {
         awaiting = without(awaiting, id)
         queued = without(queued, id)
       }
-      return { drafts, scratchFiles, awaiting, queued }
+      const keyingProgress = Object.fromEntries(Object.entries(s.keyingProgress).filter(([, progress]) => !ids.includes(progress.chatId)))
+      return { drafts, scratchFiles, awaiting, queued, keyingProgress }
     })
   }
 
@@ -325,10 +332,11 @@ export const useApp = create<AppState>((set, get) => {
    */
   const drainQueuedPrompt = (chatId: ID): boolean => {
     const list = get().queued[chatId]
-    if (!list || list.length === 0) return false
-    const next = list[0]!
+    // timed prompts wait for their timer, which clears sendAt and drains again
+    const next = list?.find((q) => !q.sendAt)
+    if (!list || !next) return false
     set((s) => ({
-      queued: { ...s.queued, [chatId]: list.slice(1) }
+      queued: { ...s.queued, [chatId]: list.filter((q) => q !== next) }
     }))
     // reset auto-continue counter since this is a fresh user turn
     autoContinuedThisTurn.delete(chatId)
@@ -339,6 +347,26 @@ export const useApp = create<AppState>((set, get) => {
       })
     }, 200)
     return true
+  }
+
+  /**
+   * /timer: re-checks the clock at most every minute (survives sleep and setTimeout's
+   * 24.8-day cap), then marks the prompt due and sends it, or leaves it queued behind
+   * a running turn. shortcut: timers live in renderer memory and are lost when Relay
+   * restarts; persist them in main if that bites.
+   */
+  const armTimer = (chatId: ID, queuedId: string, sendAt: number): void => {
+    const left = sendAt - Date.now()
+    if (left > 0) {
+      setTimeout(() => armTimer(chatId, queuedId, sendAt), Math.min(left, 60_000))
+      return
+    }
+    // removed by the user, or the chat was deleted
+    if (!get().queued[chatId]?.some((q) => q.id === queuedId)) return
+    set((s) => ({
+      queued: { ...s.queued, [chatId]: (s.queued[chatId] ?? []).map((q) => (q.id === queuedId ? { ...q, sendAt: undefined } : q)) }
+    }))
+    if (!get().busy[chatId]) drainQueuedPrompt(chatId)
   }
 
   /**
@@ -422,8 +450,18 @@ export const useApp = create<AppState>((set, get) => {
             get().pushNotice({ chatId: e.chatId, level: 'info', text: 'Waiting for your approval.' })
           }
         }
+      } else if (e.type === 'keying_progress') {
+        set((s) => ({ keyingProgress: e.progress.phase === 'clear'
+          ? without(s.keyingProgress, e.progress.runId)
+          : { ...s.keyingProgress, [e.progress.runId]: { ...e.progress, chatId: e.chatId } }
+        }))
       } else if (e.type === 'status') {
-        set((s) => ({ busy: { ...s.busy, [e.chatId]: e.busy }, awaiting: e.busy ? s.awaiting : without(s.awaiting, e.chatId) }))
+        set((s) => ({
+          busy: { ...s.busy, [e.chatId]: e.busy },
+          awaiting: e.busy ? s.awaiting : without(s.awaiting, e.chatId),
+          keyingProgress: e.busy ? s.keyingProgress
+            : Object.fromEntries(Object.entries(s.keyingProgress).filter(([, progress]) => progress.chatId !== e.chatId))
+        }))
         // re-sync the full chat once a run ends (titles, attachments, persisted state)
         if (!e.busy && get().activeChatId === e.chatId) {
           void api.chats.get(e.chatId).then((c) => c && get().activeChatId === e.chatId && set({ activeChat: c }))
@@ -481,6 +519,7 @@ export const useApp = create<AppState>((set, get) => {
     activeChatId: null,
     activeChat: null,
     busy: {},
+    keyingProgress: {},
     awaiting: {},
     drafts: {},
     queued: {},
@@ -668,18 +707,20 @@ export const useApp = create<AppState>((set, get) => {
         // draft so the user can type another one. drainQueue() in the status
         // handler will send it when busy goes back to false.
         const isBusy = !!get().busy[chat.id]
-        if (isBusy) {
+        if (isBusy || opts?.sendAt) {
           const item: QueuedPrompt = {
             id: `q_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
             text,
             attachments: draft.attachments,
             ...(opts?.skills?.length ? { skills: opts.skills } : {}),
-            queuedAt: Date.now()
+            queuedAt: Date.now(),
+            ...(opts?.sendAt ? { sendAt: opts.sendAt } : {})
           }
           set((s) => ({
             queued: { ...s.queued, [chat.id]: [...(s.queued[chat.id] ?? []), item] }
           }))
           setDraft({ text: '', attachments: [] }, chat.id)
+          if (item.sendAt) armTimer(chat.id, item.id, item.sendAt)
           return
         }
         setDraft({ text: '', attachments: [] }, chat.id)

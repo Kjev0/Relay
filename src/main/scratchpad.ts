@@ -13,9 +13,9 @@ import { writeJson } from './util/json-store'
 // commands or other programs are picked up by a watcher.
 
 /** Sidecar remembering who last wrote each file (keys are lower-cased on case-insensitive systems). */
-const META = '.prism-meta.json'
+const META = '.relay-meta.json'
 /** Suffix of the temp files used for atomic writes; hidden from listings. */
-const TMP_SUFFIX = '.prism-tmp'
+const TMP_SUFFIX = '.relay-tmp'
 
 const MAX_WRITE_BYTES = 2 * 1024 * 1024
 const MAX_READ_BYTES = 10 * 1024 * 1024

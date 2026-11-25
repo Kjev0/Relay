@@ -459,13 +459,14 @@ test('Kimi effort keeps max, maps medium to high and can explicitly disable opti
   }
 })
 
-test('Kimi highspeed keeps its fixed thinking mode and K3.1 rejects disabled thinking before sending', async () => {
+test('Kimi highspeed keeps its fixed thinking mode and K3.1 omits disabled thinking', async () => {
   await saveToken()
-  await collect(context(async (_url, init) => {
+  const noEffort = context(async (_url, init) => {
     assert.equal(JSON.parse(String(init?.body)).reasoning_effort, undefined)
     return answer()
-  }), request({ model: 'kimi-for-coding-highspeed', effort: 'max' }))
-  await assert.rejects(collect(context(async () => { assert.fail('K3.1 requires thinking') }), request({ model: 'k3.1-pro', effort: 'none' })), /requires.*reasoning/i)
+  })
+  await collect(noEffort, request({ model: 'kimi-for-coding-highspeed', effort: 'max' }))
+  await collect(noEffort, request({ model: 'k3.1-pro', effort: 'none' }))
 })
 
 test('a refresh cannot overwrite a login or resurrect credentials removed during its network request', async () => {
