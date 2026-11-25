@@ -252,7 +252,7 @@ export function AgentPane() {
             className="set-textarea"
             rows={3}
             value={ag.prefill ?? ''}
-            placeholder="e.g. ollie: "
+            placeholder="e.g. relay: "
             onChange={(e) => setAgent({ prefill: e.target.value })}
             maxLength={20000}
           />
